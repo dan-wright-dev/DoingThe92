@@ -22,9 +22,13 @@
     d.className = "lock";
     d.innerHTML = '<form><h2>Doing the 92</h2><label>Email<input id="lem" type="email" autocomplete="username" required></label><label>Password<input id="lpw" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button><p class="err" id="ler" role="alert"></p></form>';
     document.body.append(d);
+    let busy = false;
     d.querySelector("form").addEventListener("submit", async e => {
       e.preventDefault();
+      if (busy) return;
+      busy = true;
       const { data, error } = await db.auth.signInWithPassword({ email: d.querySelector("#lem").value.trim(), password: d.querySelector("#lpw").value });
+      busy = false;
       if (error) { d.querySelector("#ler").textContent = "Sign in failed. Check your email and password."; return }
       d.remove(); enter(data.user);
     });
@@ -32,6 +36,7 @@
 
   // After login: add the small status bar at the top of the page, then load your data.
   async function enter(u) {
+    if (user) return;   // already signed in on this page, don't build a second bar
     user = u;
     const bar = document.createElement("div");
     bar.className = "cbar";
