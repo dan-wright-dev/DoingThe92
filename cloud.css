@@ -1,0 +1,18 @@
+/* cloud.css - styles for the login screen and the status bar. Uses the colour variables from style.css. */
+
+/* The login screen: covers the whole page and centres its box. */
+.lock { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.lock form { width: 100%; max-width: 340px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; gap: 12px; }
+.lock h2 { margin: 0; }
+.lock label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--mute); }
+.lock input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
+
+/* The small bar at the top: save status on the left, buttons on the right. */
+.cbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--mute); }
+.cbar span { flex: 1; }
+.cbar span.bad { color: #d64545; font-weight: 500; }
+
+/* Buttons in both places. */
+.lock button, .cbar button { padding: 9px 16px; border: 0; border-radius: 6px; background: var(--acc); color: var(--bg); font: 500 14px Barlow, sans-serif; cursor: pointer; }
+.cbar button { padding: 6px 10px; font-size: 13px; }
+.cbar button[hidden] { display: none; }
