@@ -1,7 +1,14 @@
-/* cloud.js - the login screen plus loading and saving to Supabase.
-   Both pages use it. It exposes one object, Cloud, with two functions:
-     Cloud.start(fn)  shows the login if needed, then calls fn(data) with your saved data
-     Cloud.save({ticks, games})  saves one or both of them to your database row */
+/* cloud.js - login, profiles, your network, and loading/saving with Supabase.
+   Every page uses it. It exposes one object, Cloud:
+     Cloud.start(fn)            shows the login if needed, loads everything, calls fn(state)
+                                (and calls it again whenever the data is reloaded)
+     Cloud.mutate(id, change)   safely changes ONE person's ticks/games (yours, or someone who lets you edit)
+     Cloud.net                  find / request / accept / setEdit / remove (used by network.html)
+
+   state looks like this:
+     me:      { id, name, handle }
+     people:  [ { id, name, handle, canEdit, ticks: [club names], games: [...] } ]   you first, then everyone you can see
+     net:     { incoming, outgoing, following, sharing }   see load() below */
 (function () {
   // Project URL and PUBLISHABLE key. Safe in a page because Row Level Security protects the data.
   const URL = "https://uzwjdgdekinhuikzvswa.supabase.co";
@@ -9,14 +16,14 @@
   const db = supabase.createClient(URL, KEY);
 
   // user = who is logged in; apply = the page's function that takes loaded data;
-  // loaded = true once data has been read (saving is blocked until then, so an empty page can never overwrite real data);
+  // loaded = true once data has been read (saving is blocked until then);
   // queue makes saves run one after another, in order.
   let user = null, apply = null, loaded = false, pending = 0, queue = Promise.resolve();
-  let stat, imp;
+  let stat, navLink, state = null;
 
   function setStatus(t, bad) { if (stat) { stat.textContent = t; stat.className = bad ? "bad" : "" } }
 
-  // The email and password screen, laid over the whole page.
+  /* ---------- LOGIN SCREEN ---------- */
   function showLock() {
     const d = document.createElement("div");
     d.className = "lock";
@@ -34,68 +41,150 @@
     });
   }
 
-  // After login: add the small status bar at the top of the page, then load your data.
+  /* ---------- FIRST-TIME PROFILE SCREEN ----------
+     Shown once, the first time someone signs in. Friends find you by your handle. */
+  function showProfileForm() {
+    return new Promise(resolve => {
+      const d = document.createElement("div");
+      d.className = "lock";
+      d.innerHTML = '<form><h2>Choose your name</h2><label>Display name<input id="pdn" maxlength="30" required></label><label>Handle (friends search for this)<input id="phd" maxlength="20" pattern="[A-Za-z0-9_\\-]{3,20}" title="3 to 20 letters, numbers, - or _" autocapitalize="none" required></label><button type="submit">Save</button><p class="err" id="per" role="alert"></p></form>';
+      document.body.append(d);
+      let busy = false;
+      d.querySelector("form").addEventListener("submit", async e => {
+        e.preventDefault();
+        if (busy) return;
+        busy = true;
+        const row = { user_id: user.id, display_name: d.querySelector("#pdn").value.trim(), handle: d.querySelector("#phd").value.trim().toLowerCase() };
+        const { error } = await db.from("profiles").insert(row);
+        busy = false;
+        if (error) { d.querySelector("#per").textContent = error.code === "23505" ? "That handle is taken. Try another." : "Could not save. Use 3 to 20 letters, numbers, - or _."; return }
+        d.remove(); resolve(row);
+      });
+    });
+  }
+
+  /* ---------- AFTER LOGIN: status bar, then load ---------- */
   async function enter(u) {
     if (user) return;   // already signed in on this page, don't build a second bar
     user = u;
     const bar = document.createElement("div");
     bar.className = "cbar";
-    bar.innerHTML = '<span id="cst"></span><button id="cim" hidden>Import from this browser</button><button id="cout">Sign out</button>';
+    bar.innerHTML = '<span id="cst"></span><a id="cnet" href="network.html">Network</a><button id="cout">Sign out</button>';
     document.querySelector("main").prepend(bar);
-    stat = bar.querySelector("#cst"); imp = bar.querySelector("#cim");
+    stat = bar.querySelector("#cst"); navLink = bar.querySelector("#cnet");
     bar.querySelector("#cout").onclick = async () => { await db.auth.signOut(); location.reload() };
-    imp.onclick = importLocal;
     await refresh();
-    if (loaded && localData()) imp.hidden = false;
   }
 
-  // Read your row from the database and hand it to the page. RLS means you only ever get your own row.
+  /* ---------- LOADING ----------
+     RLS (row level security in the database) means each query only returns what you are allowed to see. */
+  async function load() {
+    let { data: mine, error } = await db.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
+    if (error) throw error;
+    if (!mine) mine = await showProfileForm();
+
+    const { data: conns, error: e2 } = await db.from("connections").select("*");
+    if (e2) throw e2;
+
+    // Look up the names of everyone mentioned in a connection.
+    const ids = new Set([user.id]);
+    conns.forEach(c => { ids.add(c.owner_id); ids.add(c.viewer_id) });
+    const { data: profs, error: e3 } = await db.from("profiles").select("*").in("user_id", [...ids]);
+    if (e3) throw e3;
+    const P = {};
+    profs.forEach(p => P[p.user_id] = { id: p.user_id, name: p.display_name, handle: p.handle });
+    const who = id => P[id] || { id, name: "Unknown", handle: "" };
+
+    const following = conns.filter(c => c.viewer_id === user.id && c.status === "accepted");   // people whose grounds I can see
+    const seeIds = [user.id, ...following.map(c => c.owner_id)];
+    const { data: rows, error: e4 } = await db.from("user_data").select("user_id,ticks,games").in("user_id", seeIds);
+    if (e4) throw e4;
+    const R = {};
+    rows.forEach(r => R[r.user_id] = r);
+
+    // Safety stop: if your own data is still in the old Dan/Seth shape, saving would damage it.
+    if (R[user.id] && R[user.id].ticks && !Array.isArray(R[user.id].ticks)) throw new Error("old-format");
+
+    const mk = (id, canEdit) => {
+      const r = R[id] || {};
+      return { ...who(id), canEdit, ticks: Array.isArray(r.ticks) ? r.ticks : [], games: Array.isArray(r.games) ? r.games : [] };
+    };
+
+    state = {
+      me: who(user.id),
+      people: [mk(user.id, true), ...following.map(c => mk(c.owner_id, c.can_edit))],
+      net: {
+        incoming: conns.filter(c => c.owner_id === user.id && c.status === "pending").map(c => ({ id: c.id, person: who(c.viewer_id) })),
+        outgoing: conns.filter(c => c.viewer_id === user.id && c.status === "pending").map(c => ({ id: c.id, person: who(c.owner_id) })),
+        following: following.map(c => ({ id: c.id, person: who(c.owner_id), canEdit: c.can_edit })),
+        sharing: conns.filter(c => c.owner_id === user.id && c.status === "accepted").map(c => ({ id: c.id, person: who(c.viewer_id), canEdit: c.can_edit }))
+      }
+    };
+  }
+
   async function refresh() {
     await queue;   // wait for any save in progress first
-    const { data, error } = await db.from("user_data").select("ticks,games").maybeSingle();
-    if (error) { setStatus("Could not load your data. Refresh the page.", true); return }
+    try { await load() }
+    catch (e) {
+      console.error("Cloud load failed:", e);
+      setStatus(e.message === "old-format" ? "Your data is still in the old format. Run schema.sql in Supabase, then refresh." : "Could not load your data: " + (e.message || "unknown error") + ". Have you run schema.sql in Supabase?", true);
+      return;
+    }
     loaded = true; setStatus("Loaded");
-    apply({ ticks: (data && data.ticks) || { dan: [], seth: [] }, games: (data && data.games) || [] });
+    const n = state.net.incoming.length;
+    navLink.textContent = n ? "Network (" + n + ")" : "Network";
+    apply(state);
   }
 
-  // Save. "upsert" means: create your row if it doesn't exist yet, otherwise update it.
-  function save(fields) {
+  /* ---------- SAVING ----------
+     mutate(ownerId, change): reads the LATEST saved row for that person, runs change(row) on it,
+     and saves the result. Reading first means two people editing at once don't overwrite each other.
+     change gets { ticks: [...], games: [...] } and must return { ticks, games }.
+     Resolves true if it saved. */
+  function mutate(ownerId, change) {
     if (!loaded) { setStatus("Not saved: data has not loaded. Refresh the page.", true); return Promise.resolve(false) }
     pending++; setStatus("Saving...");
     queue = queue.then(async () => {
       let ok = false;
-      try { ok = !(await db.from("user_data").upsert({ user_id: user.id, ...fields })).error } catch (e) { }
+      try {
+        const { data, error } = await db.from("user_data").select("ticks,games").eq("user_id", ownerId).maybeSingle();
+        if (!error && !(data && data.ticks && !Array.isArray(data.ticks))) {
+          const out = change({ ticks: (data && data.ticks) || [], games: (data && data.games) || [] });
+          ok = !(await db.from("user_data").upsert({ user_id: ownerId, ticks: out.ticks, games: out.games })).error;
+          if (ok && state) {   // keep the page's copy in step with what was saved
+            const p = state.people.find(x => x.id === ownerId);
+            if (p) { p.ticks = out.ticks; p.games = out.games }
+          }
+        }
+      } catch (e) { }
       pending--;
-      if (!ok) setStatus("Not saved. Check your connection, or sign out and back in.", true);
+      if (!ok) setStatus("Not saved. You may not have permission, or check your connection.", true);
       else if (!pending) setStatus("Saved");
       return ok;
     });
     return queue;
   }
 
-  // Anything still in this browser's old storage (from before the login existed).
-  function localData() {
-    try {
-      if (localStorage.getItem("doing-the-92-imported")) return null;
-      const t = JSON.parse(localStorage.getItem("doing-the-92-v2")) || {};
-      const g = JSON.parse(localStorage.getItem("doing-the-92-games"));
-      const l = { ticks: { dan: t.dan || [], seth: t.seth || [] }, games: Array.isArray(g) ? g : [] };
-      return l.ticks.dan.length || l.ticks.seth.length || l.games.length ? l : null;
-    } catch (e) { return null }
+  /* ---------- NETWORK ---------- */
+  // Runs a connections change, then reloads so every page shows the new situation.
+  async function netOp(request) {
+    const { error } = await request;
+    if (error) { setStatus(error.code === "23505" ? "You have already asked, or are already connected." : "That did not work: " + error.message, true); return false }
+    await refresh();
+    return true;
   }
 
-  // One-off import: merges this browser's old ticks and games into your database row.
-  async function importLocal() {
-    const l = localData(); if (!l) return;
-    await queue;
-    const { data, error } = await db.from("user_data").select("ticks,games").maybeSingle();
-    if (error) { setStatus("Could not import. Try again.", true); return }
-    const t = (data && data.ticks) || {};
-    const ticks = { dan: [...new Set([...(t.dan || []), ...l.ticks.dan])], seth: [...new Set([...(t.seth || []), ...l.ticks.seth])] };
-    const games = (data && data.games) || [], ids = new Set(games.map(g => g.id));
-    l.games.forEach(g => { if (!ids.has(g.id)) games.push(g) });
-    if (await save({ ticks, games })) { localStorage.setItem("doing-the-92-imported", "1"); imp.hidden = true; apply({ ticks, games }) }
-  }
+  const net = {
+    async find(handle) {
+      const h = handle.trim().toLowerCase().replace(/^@/, "");
+      const { data } = await db.from("profiles").select("*").eq("handle", h).maybeSingle();
+      return data ? { id: data.user_id, name: data.display_name, handle: data.handle } : null;
+    },
+    request: ownerId => netOp(db.from("connections").insert({ owner_id: ownerId, viewer_id: user.id })),
+    accept: (id, canEdit) => netOp(db.from("connections").update({ status: "accepted", can_edit: canEdit }).eq("id", id)),
+    setEdit: (id, canEdit) => netOp(db.from("connections").update({ can_edit: canEdit }).eq("id", id)),
+    remove: id => netOp(db.from("connections").delete().eq("id", id))
+  };
 
   async function start(fn) {
     apply = fn;
@@ -105,5 +194,5 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && loaded) refresh() });
   }
 
-  window.Cloud = { start, save };
+  window.Cloud = { start, mutate, net };
 })();

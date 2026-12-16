@@ -5,8 +5,6 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Games log | Doing the 92</title>
-    <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
@@ -18,7 +16,7 @@
         <a class="back" href="index.html">Back to the 92</a>
         <h1>Games log</h1>
 
-        <!-- Filled in by the JavaScript, e.g. "2 games logged. Dan has been to 1, Seth has been to 2." -->
+        <!-- Filled in by the JavaScript, e.g. "2 games logged. You: 2, Seth: 1." -->
         <p class="sub" id="sum"></p>
 
         <div class="tw">
@@ -36,63 +34,140 @@
                         <th></th>
                     </tr>
                 </thead>
-                <!-- Starts empty. The JavaScript adds one row per logged game. -->
                 <tbody id="rows"></tbody>
             </table>
         </div>
 
+        <!-- Edit pop-up. showModal() opens it and close() hides it. -->
+        <dialog id="ed">
+            <form id="ef" class="gf">
+                <h2 class="wide">Edit game</h2>
+                <p class="wide" id="eg"></p>
+                <label>Date<input type="date" id="ed-d" required></label>
+                <label>Home team<input id="ed-h" maxlength="40"></label>
+                <label>Away team<input id="ed-a" maxlength="40"></label>
+                <label>Home goals<input id="ed-hg" type="number" min="0" max="99" inputmode="numeric"></label>
+                <label>Away goals<input id="ed-ag" type="number" min="0" max="99" inputmode="numeric"></label>
+                <label>Attendance<input id="ed-at" type="number" min="0" inputmode="numeric"></label>
+                <label>Away attendance<input id="ed-aa" type="number" min="0" inputmode="numeric"></label>
+                <!-- Filled in by the JavaScript when the pop-up opens. -->
+                <div class="who2" id="ewho"></div>
+                <div class="wide btns">
+                    <button type="submit">Save changes</button>
+                    <button type="button" id="ecancel">Cancel</button>
+                </div>
+                <p id="eerr" class="err" role="alert"></p>
+            </form>
+        </dialog>
+
         <p class="note">Co-Authored With Claude.</p>
     </main>
 
-    <!-- The Supabase library, then cloud.js (login + saving), then this page's own code. Order matters. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
     <script src="cloud.js"></script>
     <script>
         /* ---------- 1. STATE ----------
-           games starts empty. Cloud.start (at the bottom) loads it from your database. */
-        let games = [];
+           me = you. people = you plus everyone in your network (from cloud.js), each with their own games.
+           A game is stored in every attendee's own record, so we merge copies that share an id. */
+        let me = null, people = [], editId = null;
+        const $ = id => document.getElementById(id);
+        const label = p => p.id === me.id ? "You" : p.name;
 
-        // Saves the games list to your database (used after a game is removed).
-        function saveGames() { Cloud.save({ games }) }
-
-        /* ---------- 2. HELPERS ---------- */
-        // Makes text safe to put inside HTML.
         function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") }
-
-        // Formats numbers with commas, e.g. 12345 becomes "12,345". Empty stays empty.
         const n = v => v === "" || v == null ? "" : Number(v).toLocaleString("en-GB");
 
-        // Turns "dan" or "seth" into a display name.
-        const name = p => p === "dan" ? "Dan" : "Seth";
+        // One entry per game: { g: the game, who: [people who have it in their log] }.
+        function allGames() {
+            const m = new Map();
+            people.forEach(p => (p.games || []).forEach(g => {
+                let e = m.get(g.id);
+                if (!e) { e = { g, who: [] }; m.set(g.id, e) }
+                else if (p.id === me.id) e.g = g;   // prefer your own copy
+                e.who.push(p);
+            }));
+            return [...m.values()];
+        }
 
-        /* ---------- 3. DRAW THE TABLE ---------- */
+        /* ---------- 2. DRAW THE TABLE ---------- */
         function render() {
-            const c = p => games.filter(g => g.who.includes(p)).length;
-            document.getElementById("sum").textContent = games.length + (games.length === 1 ? " game" : " games") + " logged. Dan has been to " + c("dan") + ", Seth has been to " + c("seth") + ".";
+            if (!me) return;
+            const list = allGames();
+            $("sum").textContent = list.length + (list.length === 1 ? " game" : " games") + " logged. " + people.map(p => label(p) + ": " + p.games.length).join(", ") + ".";
 
-            const rows = document.getElementById("rows");
-            if (!games.length) { rows.innerHTML = '<tr><td colspan="9">No games logged yet.</td></tr>'; return }
+            const rows = $("rows");
+            if (!list.length) { rows.innerHTML = '<tr><td colspan="9">No games logged yet.</td></tr>'; return }
 
-            // Copy the list, put the newest date first, and turn each game into a table row.
-            rows.innerHTML = [...games].sort((a, b) => b.date.localeCompare(a.date)).map(g => {
+            rows.innerHTML = list.sort((a, b) => (b.g.date || "").localeCompare(a.g.date || "")).map(({ g, who }) => {
                 const d = new Date(g.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
                 const sc = g.hg === "" || g.hg == null || g.ag === "" || g.ag == null ? "–" : g.hg + "–" + g.ag;
-                return `<tr><td>${esc(d)}</td><td>${esc(g.home || g.match || "")}</td><td class="n">${esc(sc)}</td><td>${esc(g.away || "")}</td><td>${esc(g.ground || g.club)}</td><td class="n">${n(g.att)}</td><td class="n">${n(g.aatt)}</td><td>${g.who.map(name).join(", ")}</td><td><button data-id="${g.id}" aria-label="Remove game on ${esc(d)}">Remove</button></td></tr>`;
+                return `<tr><td>${esc(d)}</td><td>${esc(g.home || g.match || "")}</td><td class="n">${esc(sc)}</td><td>${esc(g.away || "")}</td><td>${esc(g.ground || g.club)}</td><td class="n">${n(g.att)}</td><td class="n">${n(g.aatt)}</td><td>${esc(who.map(label).join(", "))}</td><td><button data-act="edit" data-id="${esc(g.id)}" aria-label="Edit game on ${esc(d)}">Edit</button><button data-act="rm" data-id="${esc(g.id)}" aria-label="Remove game on ${esc(d)}">Remove</button></td></tr>`;
             }).join("");
         }
 
-        /* ---------- 4. REMOVING A GAME ---------- */
-        // One listener on the table body catches every Remove button.
-        document.getElementById("rows").addEventListener("click", e => {
-            const id = e.target.dataset.id; if (!id || !confirm("Remove this game?")) return;
-            games = games.filter(g => g.id !== id); saveGames(); render();
+        /* ---------- 3. EDITING AND REMOVING ---------- */
+        $("rows").addEventListener("click", async e => {
+            const id = e.target.dataset.id, act = e.target.dataset.act; if (!id) return;
+            if (act === "edit") return openEdit(id);
+            if (act === "rm" && confirm("Remove this game?")) {
+                const entry = allGames().find(x => x.g.id === id); if (!entry) return;
+                // Removes it from every attendee's log that you are allowed to edit.
+                await Promise.all(entry.who.filter(p => p.canEdit).map(p =>
+                    Cloud.mutate(p.id, row => ({ ticks: row.ticks, games: row.games.filter(x => x.id !== id) }))));
+                render();
+            }
         });
 
-        /* ---------- 5. START ----------
-           Draw once, then Cloud.start shows the login (if needed), loads your games
-           and calls this function with them. It also runs again when you return to the tab. */
-        render();
-        Cloud.start(data => { games = data.games; render(); });
+        function openEdit(id) {
+            const entry = allGames().find(x => x.g.id === id); if (!entry) return;
+            const g = entry.g; editId = id;
+            $("eg").textContent = g.ground || g.club;   // the ground can't be changed here
+            $("ed-d").value = g.date;
+            $("ed-h").value = g.home || g.match || "";
+            $("ed-a").value = g.away || "";
+            $("ed-hg").value = g.hg ?? "";
+            $("ed-ag").value = g.ag ?? "";
+            $("ed-at").value = g.att ?? "";
+            $("ed-aa").value = g.aatt ?? "";
+            // Everyone you can edit, plus anyone already in the game (view-only people are locked).
+            $("ewho").innerHTML = "<span>Who went</span>" + people.filter(p => p.canEdit || entry.who.includes(p)).map(p =>
+                `<label><input type="checkbox" value="${p.id}"${entry.who.includes(p) ? " checked" : ""}${p.canEdit ? "" : " disabled"}>${esc(label(p))}</label>`).join("");
+            $("eerr").textContent = "";
+            $("ed").showModal();
+        }
+
+        $("ecancel").addEventListener("click", () => $("ed").close());
+
+        $("ef").addEventListener("submit", async e => {
+            e.preventDefault();
+            const entry = allGames().find(x => x.g.id === editId); if (!entry) return;
+            const boxes = [...$("ewho").querySelectorAll("input")];
+            const checked = boxes.filter(x => x.checked);
+            if (!checked.length) { $("eerr").textContent = "Tick at least one person who went."; return }
+            const ids = checked.map(x => x.value);   // includes any locked view-only people
+            const names = ids.map(i => label(people.find(p => p.id === i)));
+
+            const g = { ...entry.g, date: $("ed-d").value, home: $("ed-h").value.trim(), away: $("ed-a").value.trim(), hg: $("ed-hg").value, ag: $("ed-ag").value, att: $("ed-at").value, aatt: $("ed-aa").value, names };
+            delete g.match;   // older games used "match"; home/away replace it
+
+            const results = await Promise.all(people.filter(p => p.canEdit).map(p => {
+                const had = entry.who.includes(p), want = ids.includes(p.id);
+                if (!had && !want) return true;
+                return Cloud.mutate(p.id, row => ({
+                    // Adding someone ticks the ground for them. Removing someone leaves their tick alone.
+                    ticks: want ? [...new Set([...row.ticks, g.club])] : row.ticks,
+                    games: want
+                        ? (row.games.some(x => x.id === g.id) ? row.games.map(x => x.id === g.id ? g : x) : [...row.games, g])
+                        : row.games.filter(x => x.id !== g.id)
+                }));
+            }));
+
+            if (!results.every(Boolean)) { $("eerr").textContent = "Some changes did not save. Check the status at the top."; return }
+            $("ed").close();
+            render();
+        });
+
+        /* ---------- 4. START ---------- */
+        Cloud.start(state => { me = state.me; people = state.people; render() });
     </script>
 </body>
 

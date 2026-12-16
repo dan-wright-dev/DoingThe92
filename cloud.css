@@ -16,3 +16,6 @@
 .lock button, .cbar button { padding: 9px 16px; border: 0; border-radius: 6px; background: var(--acc); color: var(--bg); font: 500 14px Barlow, sans-serif; cursor: pointer; }
 .cbar button { padding: 6px 10px; font-size: 13px; }
 .cbar button[hidden] { display: none; }
+
+/* The Network link in the status bar. */
+.cbar a { font-size: 13px; }

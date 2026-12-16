@@ -277,6 +277,32 @@ h2 {
   font-size: 14px;
 }
 
+/* League heading is a button so it can be tapped or reached with the keyboard. */
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;          /* picks up the big Barlow Condensed heading look from h2 */
+  cursor: pointer;
+  text-align: left;
+}
+
+/* The little arrow turns sideways when the league is collapsed. */
+.tg .ch {
+  display: inline-block;
+  font-size: 18px;
+  color: var(--mute);
+  transition: transform 0.2s;
+}
+
+.tg[aria-expanded="false"] .ch {
+  transform: rotate(-90deg);
+}
+
 /* A two-equal-columns layout, used for the Dan and Seth progress boxes. */
 .two {
   display: grid;
@@ -523,4 +549,29 @@ td button {
   color: var(--ink);
   font: 500 13px Barlow, sans-serif;
   cursor: pointer;
+}
+
+/* League heading is a button so it can be tapped or reached with the keyboard. */
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tg .ch {
+  display: inline-block;
+  font-size: 18px;
+  color: var(--mute);
+  transition: transform 0.2s;
+}
+
+.tg[aria-expanded="false"] .ch {
+  transform: rotate(-90deg);
 }
