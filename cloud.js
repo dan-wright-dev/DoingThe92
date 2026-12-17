@@ -7,7 +7,7 @@
 
    state looks like this:
      me:      { id, name, handle }
-     people:  [ { id, name, handle, canEdit, ticks: [club names], games: [...] } ]   you firsbar.innerHTML t, then everyone you can see
+     people:  [ { id, name, handle, canEdit, ticks: [club names], games: [...] } ]   you first, then everyone you can see
      net:     { incoming, outgoing, following, sharing }   see load() below */
 (function () {
   // Project URL and PUBLISHABLE key. Safe in a page because Row Level Security protects the data.
@@ -23,14 +23,32 @@
     loaded = false,
     pending = 0,
     queue = Promise.resolve();
-  let stat,
-    navLink,
+  let navLink,
     state = null;
 
+  // Status messages pop up briefly at the bottom of the screen instead of sitting at the top.
+  let toast = null,
+    toastTimer = null;
+
   function setStatus(t, bad) {
-    if (stat) {
-      stat.textContent = t;
-      stat.className = bad ? "bad" : "";
+    if (t === "Loaded") return; // don't pop up every time the data reloads
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.className = "ctoast";
+      toast.setAttribute("role", bad ? "alert" : "status");
+      toast.setAttribute("aria-live", "polite");
+      document.body.append(toast);
+    }
+    clearTimeout(toastTimer);
+    toast.setAttribute("role", bad ? "alert" : "status");
+    toast.textContent = t;
+    toast.className = "ctoast show" + (bad ? " bad" : "");
+    // "Saving..." stays up until the save finishes and replaces it. Other messages fade out by themselves.
+    if (t !== "Saving...") {
+      toastTimer = setTimeout(
+        () => toast.classList.remove("show"),
+        bad ? 8000 : 2500,
+      );
     }
   }
 
@@ -102,9 +120,8 @@
     const bar = document.createElement("div");
     bar.className = "cbar";
     bar.innerHTML =
-      '<span id="cst"></span><a id="cnet" href="network.html">Network</a><button id="cpw">Change password</button><button id="cout">Sign out</button>';
-    document.querySelector("main").prepend(bar);
-    stat = bar.querySelector("#cst");
+      '<a id="cnet" href="network.html">Network</a><button id="cpw">Change password</button><button id="cout">Sign out</button>';
+    document.querySelector("main").append(bar);
     navLink = bar.querySelector("#cnet");
     bar.querySelector("#cpw").onclick = changePassword;
     bar.querySelector("#cout").onclick = async () => {
