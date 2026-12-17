@@ -10,6 +10,7 @@
         rel="stylesheet">
     <!-- style.css = main look. cloud.css = look of the login screen and status bar. -->
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="cloud.css">
 </head>
 
@@ -46,14 +47,15 @@
 
         <!-- Who to show columns for. The JavaScript fills this in. -->
         <div class="pp" id="pp"></div>
-        <!-- Switch the list between leagues, clubs and grounds. -->
+        <!-- Switch the list between leagues, clubs, grounds and the map. -->
         <div class="ctl" id="vb">
             <button type="button" data-view="league">Leagues</button>
             <button type="button" data-view="club">Clubs</button>
             <button type="button" data-view="ground">Grounds</button>
+            <button type="button" data-view="map">Map</button>
         </div>
         <!-- Search box and filter buttons. The filter buttons are built by the JavaScript (one per person shown). -->
-        <div class="ctl">
+        <div class="ctl" id="searchbar">
             <input id="q" type="search" placeholder="Search club, ground or town" aria-label="Search">
             <span id="fb"></span>
         </div>
@@ -61,11 +63,38 @@
         <!-- The JavaScript builds the list of grounds inside this empty div. -->
         <div id="out"></div>
 
+        <!-- Map view. Shown instead of the list when "Map" is picked. -->
+        <div id="map-wrap" hidden>
+            <div class="pp" id="mapfilter">
+                <span class="ppl">Filter map</span>
+                <select id="mf-type" aria-label="Filter by">
+                    <option value="all">Everything</option>
+                    <option value="league">League</option>
+                    <option value="club">Club</option>
+                    <option value="country">Country</option>
+                    <option value="ground">Ground</option>
+                </select>
+                <details class="mf-drop" id="mf-drop" hidden>
+                    <summary id="mf-sum">Choose...</summary>
+                    <div class="mf-list" id="mf-list"></div>
+                </details>
+            </div>
+            <div id="map"></div>
+            <p class="sub" id="map-note"></p>
+            <p class="sub">
+                <span class="pin pin-me legend-pin"></span> You &nbsp;
+                <span class="pin pin-other legend-pin"></span> Someone shown &nbsp;
+                <span class="pin pin-none legend-pin"></span> Not yet visited
+            </p>
+        </div>
+
     </main>
 
-    <!-- 1) The Supabase library, 2) cloud.js (login + saving), 3) this page's own code. Order matters. -->
+    <!-- Order matters: Supabase, cloud.js (login + saving), then the map libraries, then this page's own code. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
     <script src="cloud.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
     <script>
         /* ---------- 1. THE DATA ----------
            Each club is "club name|ground name|town". The code splits each on "|".
@@ -112,9 +141,9 @@
 
         const label = p => p.id === me.id ? (me.name || "You") : p.name;
         let collapsed = new Set(T.map(([name]) => name));
-        // Leagues, clubs or grounds (remembered in this browser only).
+        // Leagues, clubs, grounds or map (remembered in this browser only).
         let view = loadView();
-        function loadView() { try { const v = localStorage.getItem("doing-the-92-view"); return ["league", "club", "ground"].includes(v) ? v : "league" } catch (e) { return "league" } }
+        function loadView() { try { const v = localStorage.getItem("doing-the-92-view"); return ["league", "club", "ground", "map"].includes(v) ? v : "league" } catch (e) { return "league" } }
         // Which columns were switched on last time (remembered in this browser only; harmless if unavailable).
         function loadShown() { try { return JSON.parse(localStorage.getItem("doing-the-92-shown")) || [] } catch (e) { return [] } }
         function saveShown() { try { localStorage.setItem("doing-the-92-shown", JSON.stringify([...shown])) } catch (e) { } }
@@ -183,9 +212,10 @@
                     if (!shownRows.length) return;
                     // Searching or using a "To visit" filter opens the leagues so the results are visible.
                     const open = !!term || filter.mode !== "all" || !collapsed.has(name);
-                    html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${headCounts(rows)}</div>` + (open ? shownRows.map(rowHtml).join("") : "");
+                    const slug = name.toLowerCase().replace(/\s+/g, "-");
+                    html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><img class="lg" src="logos/${slug}.png" alt="" onerror="this.remove()"><span class="ch">▾</span> ${name}</button></h2>${headCounts(rows)}</div>` + (open ? shownRows.map(rowHtml).join("") : "");
                 });
-            } else {
+            } else if (view !== "map") {
                 // Clubs or grounds: one flat A to Z list across every league.
                 const key = view === "club" ? 0 : 1;
                 const shownRows = everyRow.filter(keep).sort((a, b) => a[key].localeCompare(b[key]));
@@ -195,7 +225,14 @@
             // Highlight the view button in use.
             document.querySelectorAll("#vb button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
             renderLog();
-            renderLog();
+
+            // Map view: hide the list and search row, and draw the map instead.
+            const onMap = view === "map";
+            out.hidden = onMap;
+            document.getElementById("searchbar").hidden = onMap;
+            document.getElementById("map-wrap").hidden = !onMap;
+            visNow = vis;
+            if (onMap) renderMap(vis);
         }
 
         /* ---------- 4. REACTING TO THE USER ---------- */
@@ -232,24 +269,26 @@
             const b = e.target.closest("button"); if (!b) return;
             filter = { mode: b.dataset.mode, id: b.dataset.id || null }; render();
         });
-        // The Leagues / Clubs / Grounds buttons.
+        // The Leagues / Clubs / Grounds / Map buttons.
         document.getElementById("vb").addEventListener("click", e => {
             const b = e.target.closest("button[data-view]"); if (!b) return;
             view = b.dataset.view;
             try { localStorage.setItem("doing-the-92-view", view) } catch (err) { }
             render();
         });
+
         /* ---------- 5. THE GAMES LOG ---------- */
         // G: G["Bristol Rovers"] gives ["Bristol Rovers", "Memorial Stadium", "Bristol"].
         const G = {}; T.forEach(([, l]) => l.forEach(r => { const x = r.split("|"); G[x[0]] = x }));
 
         const gf = document.getElementById("gf"), gg = document.getElementById("gg"), gd = document.getElementById("gd"), gh = document.getElementById("gh"), ga = document.getElementById("ga"), ghg = document.getElementById("ghg"), gag = document.getElementById("gag"), gat = document.getElementById("gat"), gaa = document.getElementById("gaa"), gerr = document.getElementById("gerr"), gok = document.getElementById("gok"), who2 = document.getElementById("who2");
 
-        // Fill the ground suggestions. L turns whatever was typed (ground, club, or "Ground (Club)") into the club name.
-        const L = {};
-        document.getElementById("gdl").innerHTML = Object.values(G).sort((a, b) => a[1].localeCompare(b[1])).map(r => { const v = r[1] + " (" + r[0] + ")"; L[v.toLowerCase()] = r[0]; L[r[1].toLowerCase()] = L[r[1].toLowerCase()] || r[0]; L[r[0].toLowerCase()] = r[0]; return `<option value="${esc(v)}"></option>` }).join("");
+        // Fill the ground suggestions. CL turns whatever was typed (ground, club, or "Ground (Club)") into the club name.
+        // (Named CL so it doesn't clash with Leaflet's global L.)
+        const CL = {};
+        document.getElementById("gdl").innerHTML = Object.values(G).sort((a, b) => a[1].localeCompare(b[1])).map(r => { const v = r[1] + " (" + r[0] + ")"; CL[v.toLowerCase()] = r[0]; CL[r[1].toLowerCase()] = CL[r[1].toLowerCase()] || r[0]; CL[r[0].toLowerCase()] = r[0]; return `<option value="${esc(v)}"></option>` }).join("");
 
-        const club = () => L[gg.value.trim().toLowerCase()] || "";
+        const club = () => CL[gg.value.trim().toLowerCase()] || "";
 
         gd.value = new Date().toISOString().slice(0, 10);   // default the date to today
         gg.addEventListener("input", () => { const c = club(); if (c) gh.value = c });
@@ -292,7 +331,163 @@
             render();
         });
 
-        /* ---------- 6. START ----------
+        /* ---------- 6. MAP VIEW ----------
+           Coordinates come from the grounds table (via Cloud.coords).
+           Colour shows who has been: green = you, amber = someone shown (not you), grey = nobody shown has been. */
+        let leafMap = null, markers = null, mapToken = 0, outlineReady = null;
+
+        // Draws every country once. Great Britain gets its own style (.gb-outline in style.css).
+        function ensureOutline() {
+            if (!outlineReady) outlineReady = (async () => {
+                const world = await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json")).json();
+                const countries = topojson.feature(world, world.objects.countries).features;
+                L.geoJSON(countries, {
+                    interactive: false,
+                    style: f => ({ className: f.id === "826" ? "gb-outline" : "country-outline" })
+                }).addTo(leafMap);
+            })().catch(() => { outlineReady = null });
+            return outlineReady;
+        }
+
+        // A dot for a ground. kind is "me", "other" or "none".
+        function pinIcon(kind) {
+            const s = kind === "none" ? 10 : 14;   // unvisited pins are a little smaller
+            return L.divIcon({ className: "pin pin-" + kind, iconSize: [s, s], iconAnchor: [s / 2, s / 2], popupAnchor: [0, -s / 2 - 2] });
+        }
+
+        /* ----- Filtering ----- */
+        // Country is not in the data, so it is worked out here: Scottish leagues are Scotland,
+        // these clubs are Wales, and everything else is England.
+        const WALES = ["Cardiff City", "Swansea City", "Wrexham", "Newport County", "Merthyr Town"];
+        const countryOf = (league, club) => WALES.includes(club) ? "Wales" : league.startsWith("Scottish") ? "Scotland" : "England";
+
+        // One entry per ground-club pair, with everything a filter might need.
+        const ALL_ROWS = T.flatMap(([league, list]) => list.map(r => {
+            const [club, ground, town] = r.split("|");
+            return { league, club, ground, town, country: countryOf(league, club) };
+        }));
+
+        // type is one of all, league, club, country, ground. values is the set of ticked options.
+        const mapFilter = { type: "all", values: new Set() };
+        const TYPE_LABELS = { league: "leagues", club: "clubs", country: "countries", ground: "grounds" };
+        let visNow = [], needFit = true;
+
+        // Does a ground-club row pass the current filter? It passes if its value is one of the ticked ones.
+        function matchesFilter(r) {
+            if (mapFilter.type === "all" || mapFilter.values.size === 0) return true;
+            const key = {
+                league: r.league,
+                club: r.club,
+                country: r.country,
+                ground: r.ground + "|" + r.town
+            }[mapFilter.type];
+            return mapFilter.values.has(key);
+        }
+
+        // The options for a type, as [value, label] pairs, sorted by label.
+        function optionsFor(type) {
+            const opts = {
+                league: T.map(([n]) => [n, n]),
+                club: ALL_ROWS.map(r => [r.club, r.club]),
+                country: [["England", "England"], ["Scotland", "Scotland"], ["Wales", "Wales"]],
+                ground: ALL_ROWS.map(r => [r.ground + "|" + r.town, r.ground + ", " + r.town])
+            }[type];
+            return [...new Map(opts).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+        }
+
+        // Shows "3 selected", or "All leagues" when nothing is ticked.
+        function updateSummary() {
+            const n = mapFilter.values.size;
+            document.getElementById("mf-sum").textContent = n ? n + " selected" : "All " + TYPE_LABELS[mapFilter.type];
+        }
+
+        // Builds the tick list for the chosen type, keeping any ticks already made.
+        function fillFilterValues() {
+            const drop = document.getElementById("mf-drop"), list = document.getElementById("mf-list");
+            if (mapFilter.type === "all") { drop.hidden = true; list.innerHTML = ""; return; }
+            drop.hidden = false;
+            list.innerHTML = optionsFor(mapFilter.type).map(([v, l]) =>
+                `<label><input type="checkbox" value="${esc(v)}"${mapFilter.values.has(v) ? " checked" : ""}> ${esc(l)}</label>`
+            ).join("") + `<div class="mf-actions"><button type="button" id="mf-all">Select all</button><button type="button" id="mf-none">Clear</button></div>`;
+            updateSummary();
+        }
+
+        function applyFilter() { needFit = true; renderMap(visNow) }
+
+        document.getElementById("mf-type").addEventListener("change", e => {
+            mapFilter.type = e.target.value;
+            mapFilter.values = new Set();
+            fillFilterValues();
+            applyFilter();
+        });
+
+        // One listener on the list catches every tick box and both buttons, even after the list is rebuilt.
+        const mfList = document.getElementById("mf-list");
+        mfList.addEventListener("change", e => {
+            if (e.target.type !== "checkbox") return;
+            e.target.checked ? mapFilter.values.add(e.target.value) : mapFilter.values.delete(e.target.value);
+            updateSummary();
+            applyFilter();
+        });
+        mfList.addEventListener("click", e => {
+            if (e.target.id !== "mf-all" && e.target.id !== "mf-none") return;
+            const all = e.target.id === "mf-all";
+            mapFilter.values = all ? new Set(optionsFor(mapFilter.type).map(([v]) => v)) : new Set();
+            mfList.querySelectorAll("input[type=checkbox]").forEach(c => { c.checked = all });
+            updateSummary();
+            applyFilter();
+        });
+
+        /* ----- Drawing ----- */
+        async function renderMap(vis) {
+            const token = ++mapToken;
+            if (!leafMap) {
+                // Opens over the British Isles, with a little of continental Europe showing.
+                leafMap = L.map("map", { attributionControl: false, minZoom: 4, maxZoom: 9 }).setView([54, -3], 5);
+                markers = L.featureGroup().addTo(leafMap);
+            }
+            leafMap.invalidateSize();   // the map was hidden when it was created, so redraw it at the right size
+            await ensureOutline();
+            if (token !== mapToken) return;
+
+            // One spot per ground that passes the filter, with its clubs and the shown people who have visited it.
+            const spots = new Map();
+            ALL_ROWS.filter(matchesFilter).forEach(r => {
+                const gid = Cloud.groundOf(r.club);
+                if (!gid) return;
+                if (!spots.has(gid)) spots.set(gid, { gid, ground: r.ground, town: r.town, clubs: [], visitors: [] });
+                const s = spots.get(gid);
+                s.clubs.push(r.club);
+                vis.forEach(p => { if (p.visited.has(gid) && !s.visitors.includes(p)) s.visitors.push(p) });
+            });
+            const list = [...spots.values()];
+            markers.clearLayers();
+
+            let noCoords = 0;
+            for (const s of list) {
+                const pos = Cloud.coords(s.gid);
+                if (!pos) { noCoords++; continue; }
+                const iVisited = s.visitors.some(p => p.id === me.id);
+                const kind = iVisited ? "me" : s.visitors.length ? "other" : "none";
+                const seen = s.visitors.length ? "Visited by: " + s.visitors.map(label).join(", ") : "Not visited yet";
+                L.marker(pos, { icon: pinIcon(kind), zIndexOffset: kind === "me" ? 200 : kind === "other" ? 100 : 0 })
+                    .bindPopup(`<b>${esc(s.ground)}</b><br>${esc(s.clubs.join(" / "))}<br>${esc(s.town)}<br>${esc(seen)}`)
+                    .addTo(markers);
+            }
+            if (token !== mapToken) return;
+
+            // Zoom to the pins after a filter change, or on first open.
+            if (needFit && markers.getLayers().length) {
+                leafMap.fitBounds(markers.getBounds(), { padding: [30, 30], maxZoom: 9 });
+                needFit = false;
+            }
+
+            const visitedN = list.filter(s => s.visitors.length && Cloud.coords(s.gid)).length;
+            document.getElementById("map-note").textContent = visitedN + " of " + list.length + " grounds visited by the people shown"
+                + (noCoords ? " (" + noCoords + " have no coordinates yet)" : "") + ".";
+        }
+
+        /* ---------- 7. START ----------
            Cloud.start shows the login (if needed), loads your data and your network,
            and calls this function with it. It also runs again when you return to the tab. */
         Cloud.start(state => {

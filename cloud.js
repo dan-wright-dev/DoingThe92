@@ -4,6 +4,7 @@
                                   (and calls it again whenever the data is reloaded)
      Cloud.visit(id, groundId, add)  records (or removes) a visit to a ground for one person
      Cloud.groundOf(teamName)     returns the ground id for a team name (or undefined)
+     Cloud.coords(groundId)       returns [lat, lng] for a ground (or undefined if not yet filled in)
      Cloud.mutate(id, change)     changes ONE person's games (ticks are derived from visits now)
      Cloud.net                    find / request / accept / setEdit / remove (used by network.html)
 
@@ -33,6 +34,9 @@
 
   // team name -> ground id (number). Filled in on every load from the teams table.
   let teamGround = {};
+
+  // ground id -> [lat, lng]. Filled in on every load from the grounds table.  // ADDED
+  let groundCoords = {}; // ADDED
 
   // The team names whose ground is in a set of visited ground ids.
   function ticksFrom(visited) {
@@ -126,24 +130,54 @@
     });
   }
 
-  /* ---------- AFTER LOGIN: status bar, then load ---------- */
+  /* ---------- AFTER LOGIN: menu button, then load ---------- */
   async function enter(u) {
-    if (user) return; // already signed in on this page, don't build a second bar
+    if (user) return; // already signed in on this page, don't build a second menu
     user = u;
-    const bar = document.createElement("div");
-    bar.className = "cbar";
-    bar.innerHTML =
-      '<a id="cnet" href="network.html">Network</a><button id="cpw">Change password</button><button id="cout">Sign out</button>';
-    document.querySelector("main").append(bar);
-    navLink = bar.querySelector("#cnet");
-    bar.querySelector("#cpw").onclick = changePassword;
-    bar.querySelector("#cout").onclick = async () => {
+    const menu = document.createElement("div");
+    menu.className = "cmenu";
+    menu.innerHTML =
+      '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
+      '<div id="cpanel" class="cpanel" hidden><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
+    // Put the menu on the same row as the page title, so the two line up.
+    const title = document.querySelector("main h1");
+    if (title) {
+      const row = document.createElement("div");
+      row.className = "ttl";
+      title.replaceWith(row);
+      row.append(title, menu);
+    } else {
+      document.querySelector("main").prepend(menu);
+    }
+    const ham = menu.querySelector("#cham"),
+      panel = menu.querySelector("#cpanel");
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      ham.setAttribute("aria-expanded", String(open));
+    };
+    ham.onclick = () => setOpen(panel.hidden);
+    // Close when tapping anywhere else, or when pressing Escape.
+    document.addEventListener("click", (e) => {
+      if (!menu.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !panel.hidden) {
+        setOpen(false);
+        ham.focus();
+      }
+    });
+
+    navLink = menu.querySelector("#cnet");
+    menu.querySelector("#cpw").onclick = () => {
+      setOpen(false);
+      changePassword();
+    };
+    menu.querySelector("#cout").onclick = async () => {
       await db.auth.signOut();
       location.reload();
     };
     await refresh();
   }
-
   /* ---------- LOADING ----------
      RLS (row level security in the database) means each query only returns what you are allowed to see. */
   async function load() {
@@ -201,6 +235,18 @@
     if (e5) throw e5;
     teamGround = {};
     teamRows.forEach((t) => (teamGround[t.name] = Number(t.ground_id)));
+
+    // The ground -> coordinates map, used to place pins on the map. Grounds without them are left out.  // ADDED
+    const { data: groundRows, error: e7 } = await db // ADDED
+      .from("grounds") // ADDED
+      .select("id,lat,lng"); // ADDED
+    if (e7) throw e7; // ADDED
+    groundCoords = {}; // ADDED
+    groundRows.forEach((g) => {
+      // ADDED
+      if (g.lat != null && g.lng != null)
+        groundCoords[Number(g.id)] = [g.lat, g.lng]; // ADDED
+    }); // ADDED
 
     // Visits: which grounds each person has been to.
     const { data: visitRows, error: e6 } = await db
@@ -272,6 +318,7 @@
     setStatus("Loaded");
     const n = state.net.incoming.length;
     navLink.textContent = n ? "Network (" + n + ")" : "Network";
+    document.querySelector(".cham")?.classList.toggle("has-dot", n > 0);
     apply(state);
   }
 
@@ -341,7 +388,7 @@
     return enqueue(async () => {
       const { data, error } = await db
         .from("user_data")
-        .select("ticks,games")
+        .select("games")
         .eq("user_id", ownerId)
         .maybeSingle();
       if (error) return false;
@@ -455,5 +502,6 @@
     mutate,
     net,
     groundOf: (teamName) => teamGround[teamName],
+    coords: (groundId) => groundCoords[Number(groundId)], // ADDED
   };
 })();
