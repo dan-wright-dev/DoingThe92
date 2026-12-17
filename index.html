@@ -65,7 +65,7 @@
         /* ---------- 1. THE DATA ----------
            Each club is "club name|ground name|town". The code splits each on "|".
            Club names must be unique across the whole list, and existing ones must never be renamed
-           (ticks are saved by club name). */
+           (visits are linked to grounds by club name in the database). */
         const T = [
             ["Premier League", [
                 "Arsenal|Emirates Stadium|London", "Aston Villa|Villa Park|Birmingham", "AFC Bournemouth|Vitality Stadium|Bournemouth", "Brentford|Gtech Community Stadium|London", "Brighton & Hove Albion|American Express Stadium|Brighton", "Chelsea|Stamford Bridge|London", "Coventry City|Coventry Building Society Arena|Coventry", "Crystal Palace|Selhurst Park|London", "Everton|Hill Dickinson Stadium|Liverpool", "Fulham|Craven Cottage|London", "Hull City|MKM Stadium|Hull", "Ipswich Town|Portman Road|Ipswich", "Leeds United|Elland Road|Leeds", "Liverpool|Anfield|Liverpool", "Manchester City|Etihad Stadium|Manchester", "Manchester United|Old Trafford|Manchester", "Newcastle United|St James’ Park|Newcastle", "Nottingham Forest|City Ground|Nottingham", "Sunderland|Stadium of Light|Sunderland", "Tottenham Hotspur|Tottenham Hotspur Stadium|London"]],
@@ -98,7 +98,12 @@
            term = search text.
            collapsed = names of leagues that are currently collapsed (all start collapsed). */
         let me = null, people = [], shown = new Set(), filter = "-1", term = "";
-        const total = T.reduce((s, [, l]) => s + l.length, 0);
+
+        // The 92: only the four English leagues count toward progress. Every league is still listed.
+        const ENG = new Set(["Premier League", "Championship", "League One", "League Two"]);
+        const engNames = T.filter(([n]) => ENG.has(n)).flatMap(([, l]) => l.map(r => r.split("|")[0]));
+        const total = engNames.length;   // the 92
+
         const label = p => p.id === me.id ? (me.name || "You") : p.name;
         let collapsed = new Set(T.map(([name]) => name));
 
@@ -117,9 +122,9 @@
             if (filter !== "-1" && !vis.some(p => p.id === filter)) filter = "-1";
             const fp = vis.find(p => p.id === filter);
 
-            // Progress boxes.
+            // Progress boxes. Counts English top-four teams whose ground has been visited.
             document.getElementById("prog").innerHTML = vis.map(p => {
-                const n = p.set.size;
+                const n = engNames.filter(c => p.set.has(c)).length;
                 return `<div><span class="who">${esc(label(p))}</span><b>${n}</b> <span>of ${total}</span><div class="bar"><i style="width:${n / total * 100}%"></i></div></div>`;
             }).join("");
 
@@ -162,12 +167,14 @@
 
         /* ---------- 4. REACTING TO THE USER ---------- */
         // One listener on the whole list catches every tick (still works after render() rebuilds the list).
+        // Ticking a team records a visit to its ground, so every team sharing that ground is ticked too.
         document.getElementById("out").addEventListener("change", async e => {
             const p = people.find(x => x.id === e.target.dataset.p), c = e.target.dataset.c;
             if (!p || !p.canEdit) return;
             const add = e.target.checked;
-            // Change is applied to the latest saved copy, so it is safe even if someone else edited in the meantime.
-            await Cloud.mutate(p.id, row => ({ ticks: add ? [...new Set([...row.ticks, c])] : row.ticks.filter(x => x !== c), games: row.games }));
+            const gid = Cloud.groundOf(c);
+            if (!gid) return;
+            await Cloud.visit(p.id, gid, add);
             render();
         });
 
@@ -227,11 +234,15 @@
 
             const game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: gd.value, club: c, ground: G[c][1], home: gh.value.trim(), away: ga.value.trim(), hg: ghg.value, ag: gag.value, att: gat.value, aatt: gaa.value, names: ids.map(id => label(people.find(p => p.id === id))) };
 
-            // The game and the ground tick are saved into each attendee's own record.
-            const results = await Promise.all(ids.map(id => Cloud.mutate(id, row => ({
-                ticks: [...new Set([...row.ticks, c])],
-                games: row.games.some(x => x.id === game.id) ? row.games : [...row.games, game]
-            }))));
+            // Each attendee gets a visit to the ground, and the game saved into their own record.
+            const gid = Cloud.groundOf(c);
+            const results = await Promise.all(ids.map(async id => {
+                if (!(await Cloud.visit(id, gid, true))) return false;
+                return Cloud.mutate(id, row => ({
+                    ticks: row.ticks,
+                    games: row.games.some(x => x.id === game.id) ? row.games : [...row.games, game]
+                }));
+            }));
 
             if (results.every(Boolean)) {
                 gg.value = ""; gh.value = ""; ga.value = ghg.value = gag.value = gat.value = gaa.value = "";

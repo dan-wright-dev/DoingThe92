@@ -1,13 +1,18 @@
-/* cloud.js - login, profiles, your network, and loading/saving with Supabase.
+/* cloud.js - login, profiles, your network, visits to grounds, and saving with Supabase.
    Every page uses it. It exposes one object, Cloud:
-     Cloud.start(fn)            shows the login if needed, loads everything, calls fn(state)
-                                (and calls it again whenever the data is reloaded)
-     Cloud.mutate(id, change)   safely changes ONE person's ticks/games (yours, or someone who lets you edit)
-     Cloud.net                  find / request / accept / setEdit / remove (used by network.html)
+     Cloud.start(fn)              shows the login if needed, loads everything, calls fn(state)
+                                  (and calls it again whenever the data is reloaded)
+     Cloud.visit(id, groundId, add)  records (or removes) a visit to a ground for one person
+     Cloud.groundOf(teamName)     returns the ground id for a team name (or undefined)
+     Cloud.mutate(id, change)     changes ONE person's games (ticks are derived from visits now)
+     Cloud.net                    find / request / accept / setEdit / remove (used by network.html)
+
+   Ticks are no longer saved. A person's ticks are derived: a team is ticked when they have a
+   visit to that team's ground. So one visit ticks every team that plays there.
 
    state looks like this:
      me:      { id, name, handle }
-     people:  [ { id, name, handle, canEdit, ticks: [club names], games: [...] } ]   you first, then everyone you can see
+     people:  [ { id, name, handle, canEdit, visited: Set of ground ids, ticks: [team names], games: [...] } ]
      net:     { incoming, outgoing, following, sharing }   see load() below */
 (function () {
   // Project URL and PUBLISHABLE key. Safe in a page because Row Level Security protects the data.
@@ -25,6 +30,14 @@
     queue = Promise.resolve();
   let navLink,
     state = null;
+
+  // team name -> ground id (number). Filled in on every load from the teams table.
+  let teamGround = {};
+
+  // The team names whose ground is in a set of visited ground ids.
+  function ticksFrom(visited) {
+    return Object.keys(teamGround).filter((n) => visited.has(teamGround[n]));
+  }
 
   // Status messages pop up briefly at the bottom of the screen instead of sitting at the top.
   let toast = null,
@@ -171,24 +184,43 @@
       (c) => c.viewer_id === user.id && c.status === "accepted",
     ); // people whose grounds I can see
     const seeIds = [user.id, ...following.map((c) => c.owner_id)];
+
+    // Games still live in user_data. Ticks no longer do.
     const { data: rows, error: e4 } = await db
       .from("user_data")
-      .select("user_id,ticks,games")
+      .select("user_id,games")
       .in("user_id", seeIds);
     if (e4) throw e4;
     const R = {};
     rows.forEach((r) => (R[r.user_id] = r));
 
-    // Safety stop: if your own data is still in the old Dan/Seth shape, saving would damage it.
-    if (R[user.id] && R[user.id].ticks && !Array.isArray(R[user.id].ticks))
-      throw new Error("old-format");
+    // The team -> ground map, used to turn visits into ticks.
+    const { data: teamRows, error: e5 } = await db
+      .from("teams")
+      .select("name,ground_id");
+    if (e5) throw e5;
+    teamGround = {};
+    teamRows.forEach((t) => (teamGround[t.name] = Number(t.ground_id)));
+
+    // Visits: which grounds each person has been to.
+    const { data: visitRows, error: e6 } = await db
+      .from("visits")
+      .select("user_id,ground_id")
+      .in("user_id", seeIds);
+    if (e6) throw e6;
+    const V = {};
+    visitRows.forEach((v) => {
+      (V[v.user_id] = V[v.user_id] || new Set()).add(Number(v.ground_id));
+    });
 
     const mk = (id, canEdit) => {
       const r = R[id] || {};
+      const visited = V[id] || new Set();
       return {
         ...who(id),
         canEdit,
-        ticks: Array.isArray(r.ticks) ? r.ticks : [],
+        visited,
+        ticks: ticksFrom(visited),
         games: Array.isArray(r.games) ? r.games : [],
       };
     };
@@ -229,11 +261,9 @@
     } catch (e) {
       console.error("Cloud load failed:", e);
       setStatus(
-        e.message === "old-format"
-          ? "Your data is still in the old format. Run schema.sql in Supabase, then refresh."
-          : "Could not load your data: " +
-              (e.message || "unknown error") +
-              ". Have you run schema.sql in Supabase?",
+        "Could not load your data: " +
+          (e.message || "unknown error") +
+          ". Have you run the SQL files in Supabase?",
         true,
       );
       return;
@@ -245,12 +275,10 @@
     apply(state);
   }
 
-  /* ---------- SAVING ----------
-     mutate(ownerId, change): reads the LATEST saved row for that person, runs change(row) on it,
-     and saves the result. Reading first means two people editing at once don't overwrite each other.
-     change gets { ticks: [...], games: [...] } and must return { ticks, games }.
-     Resolves true if it saved. */
-  function mutate(ownerId, change) {
+  /* ---------- SAVING ---------- */
+
+  // Shared save queue: runs one job at a time, and shows status while it works.
+  function enqueue(job, okMessage) {
     if (!loaded) {
       setStatus("Not saved: data has not loaded. Refresh the page.", true);
       return Promise.resolve(false);
@@ -260,41 +288,75 @@
     queue = queue.then(async () => {
       let ok = false;
       try {
-        const { data, error } = await db
-          .from("user_data")
-          .select("ticks,games")
-          .eq("user_id", ownerId)
-          .maybeSingle();
-        if (!error && !(data && data.ticks && !Array.isArray(data.ticks))) {
-          const out = change({
-            ticks: (data && data.ticks) || [],
-            games: (data && data.games) || [],
-          });
-          ok = !(
-            await db
-              .from("user_data")
-              .upsert({ user_id: ownerId, ticks: out.ticks, games: out.games })
-          ).error;
-          if (ok && state) {
-            // keep the page's copy in step with what was saved
-            const p = state.people.find((x) => x.id === ownerId);
-            if (p) {
-              p.ticks = out.ticks;
-              p.games = out.games;
-            }
-          }
-        }
-      } catch (e) {}
+        ok = await job();
+      } catch (e) {
+        ok = false;
+      }
       pending--;
       if (!ok)
         setStatus(
           "Not saved. You may not have permission, or check your connection.",
           true,
         );
-      else if (!pending) setStatus("Saved");
+      else if (!pending) setStatus(okMessage || "Saved");
       return ok;
     });
     return queue;
+  }
+
+  /* visit(ownerId, groundId, add): records a visit to a ground for one person (or removes it).
+     Every team at that ground is then ticked for them, because ticks come from visits.
+     Resolves true if it saved. */
+  function visit(ownerId, groundId, add) {
+    return enqueue(async () => {
+      const q = add
+        ? db
+            .from("visits")
+            .upsert(
+              { user_id: ownerId, ground_id: groundId },
+              { onConflict: "user_id,ground_id" },
+            )
+        : db
+            .from("visits")
+            .delete()
+            .eq("user_id", ownerId)
+            .eq("ground_id", groundId);
+      const { error } = await q;
+      if (error) return false;
+      // Keep the page's copy in step with what was saved.
+      const p = state && state.people.find((x) => x.id === ownerId);
+      if (p) {
+        add ? p.visited.add(groundId) : p.visited.delete(groundId);
+        p.ticks = ticksFrom(p.visited);
+      }
+      return true;
+    });
+  }
+
+  /* mutate(ownerId, change): changes ONE person's games.
+     Reads the LATEST saved row first, so two people editing at once don't overwrite each other.
+     change gets { ticks: [...], games: [...] } and must return { ticks, games }.
+     Ticks written here are ignored; they are derived from visits. Resolves true if it saved. */
+  function mutate(ownerId, change) {
+    return enqueue(async () => {
+      const { data, error } = await db
+        .from("user_data")
+        .select("ticks,games")
+        .eq("user_id", ownerId)
+        .maybeSingle();
+      if (error) return false;
+      const out = change({
+        ticks: (data && data.ticks) || [],
+        games: (data && data.games) || [],
+      });
+      const { error: e2 } = await db
+        .from("user_data")
+        .upsert({ user_id: ownerId, games: out.games });
+      if (e2) return false;
+      const p = state && state.people.find((x) => x.id === ownerId);
+      if (p) p.games = out.games;
+      return true;
+    });
   }
 
   /* ---------- NETWORK ---------- */
@@ -343,6 +405,7 @@
       netOp(db.from("connections").update({ can_edit: canEdit }).eq("id", id)),
     remove: (id) => netOp(db.from("connections").delete().eq("id", id)),
   };
+
   // Change password: a small form laid over the page. Supabase changes it for the signed-in user.
   function changePassword() {
     const d = document.createElement("div");
@@ -374,16 +437,23 @@
       setStatus("Password changed");
     });
   }
+
   async function start(fn) {
     apply = fn;
     const { data } = await db.auth.getSession(); // already logged in on this device?
     if (data.session) enter(data.session.user);
     else showLock();
-    // Coming back to the tab (or switching devices) reloads the latest data, so an old screen can't overwrite newer ticks.
+    // Coming back to the tab (or switching devices) reloads the latest data, so an old screen can't overwrite newer visits.
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && loaded) refresh();
     });
   }
 
-  window.Cloud = { start, mutate, net };
+  window.Cloud = {
+    start,
+    visit,
+    mutate,
+    net,
+    groundOf: (teamName) => teamGround[teamName],
+  };
 })();

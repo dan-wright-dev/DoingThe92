@@ -68,7 +68,8 @@
     <script>
         /* ---------- 1. STATE ----------
            me = you. people = you plus everyone in your network (from cloud.js), each with their own games.
-           A game is stored in every attendee's own record, so we merge copies that share an id. */
+           A game is stored in every attendee's own record, so we merge copies that share an id.
+           Visits to grounds live in their own table: adding someone to a game records a visit for them. */
         let me = null, people = [], editId = null;
         const $ = id => document.getElementById(id);
         const label = p => p.id === me.id ? "You" : p.name;
@@ -111,6 +112,7 @@
             if (act === "rm" && confirm("Remove this game?")) {
                 const entry = allGames().find(x => x.g.id === id); if (!entry) return;
                 // Removes it from every attendee's log that you are allowed to edit.
+                // Visits are kept: removing a game from the log does not undo the visit.
                 await Promise.all(entry.who.filter(p => p.canEdit).map(p =>
                     Cloud.mutate(p.id, row => ({ ticks: row.ticks, games: row.games.filter(x => x.id !== id) }))));
                 render();
@@ -149,12 +151,13 @@
             const g = { ...entry.g, date: $("ed-d").value, home: $("ed-h").value.trim(), away: $("ed-a").value.trim(), hg: $("ed-hg").value, ag: $("ed-ag").value, att: $("ed-at").value, aatt: $("ed-aa").value, names };
             delete g.match;   // older games used "match"; home/away replace it
 
-            const results = await Promise.all(people.filter(p => p.canEdit).map(p => {
+            const results = await Promise.all(people.filter(p => p.canEdit).map(async p => {
                 const had = entry.who.includes(p), want = ids.includes(p.id);
                 if (!had && !want) return true;
+                // Someone newly added to the game gets a visit to its ground.
+                if (want && !had && !(await Cloud.visit(p.id, Cloud.groundOf(g.club), true))) return false;
                 return Cloud.mutate(p.id, row => ({
-                    // Adding someone ticks the ground for them. Removing someone leaves their tick alone.
-                    ticks: want ? [...new Set([...row.ticks, g.club])] : row.ticks,
+                    ticks: row.ticks,
                     games: want
                         ? (row.games.some(x => x.id === g.id) ? row.games.map(x => x.id === g.id ? g : x) : [...row.games, g])
                         : row.games.filter(x => x.id !== g.id)
