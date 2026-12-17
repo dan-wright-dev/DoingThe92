@@ -97,8 +97,9 @@
            filter = "-1" for all, or the id of the person whose unvisited grounds to list.
            term = search text.
            collapsed = names of leagues that are currently collapsed (all start collapsed). */
-        let me = null, people = [], shown = new Set(), filter = "-1", term = "";
-
+        let me = null, people = [], shown = new Set(), term = "";
+        let filter = { mode: "all", id: null };   // mode: "all", "todo" (not yet visited) or "done" (visited)
+        const keyOf = f => f.mode === "all" ? "all" : f.mode + ":" + f.id;
         // The 92: only the four English leagues count toward progress. Every league is still listed.
         const ENG = new Set(["Premier League", "Championship", "League One", "League Two"]);
         const engNames = T.filter(([n]) => ENG.has(n)).flatMap(([, l]) => l.map(r => r.split("|")[0]));
@@ -119,8 +120,8 @@
             if (!me) return;   // nothing to draw until the data has loaded
             const vis = people.filter(p => shown.has(p.id));
             vis.forEach(p => p.set = new Set(p.ticks));
-            if (filter !== "-1" && !vis.some(p => p.id === filter)) filter = "-1";
-            const fp = vis.find(p => p.id === filter);
+            if (filter.mode !== "all" && !vis.some(p => p.id === filter.id)) filter = { mode: "all", id: null };
+            const fp = vis.find(p => p.id === filter.id);
 
             // Progress boxes. Counts English top-four teams whose ground has been visited.
             document.getElementById("prog").innerHTML = vis.map(p => {
@@ -135,9 +136,14 @@
                 : '<span class="ppl">Add friends in <a href="network.html">Network</a> to see their grounds here.</span>';
 
             // Filter buttons.
-            document.getElementById("fb").innerHTML = [["-1", "All"], ...vis.map(p => [p.id, "To visit: " + label(p)])]
-                .map(([f, t]) => `<button data-f="${f}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("");
-
+            const buttons = [[{ mode: "all", id: null }, "All"]];
+            vis.forEach(p => {
+                buttons.push([{ mode: "todo", id: p.id }, "To visit: " + label(p)]);
+                buttons.push([{ mode: "done", id: p.id }, "Visited: " + label(p)]);
+            });
+            document.getElementById("fb").innerHTML = buttons.map(([f, t]) =>
+                `<button data-mode="${f.mode}" data-id="${f.id || ""}" aria-pressed="${keyOf(f) === keyOf(filter)}">${esc(t)}</button>`
+            ).join("");
             // The list of grounds. --n tells the CSS how many tick columns there are.
             const out = document.getElementById("out");
             out.style.setProperty("--n", vis.length);
@@ -146,7 +152,8 @@
                 const rows = list.map(r => r.split("|"));
                 // Keep only rows matching the filter button and the search box.
                 const shownRows = rows.filter(r => {
-                    if (fp && fp.set.has(r[0])) return false;
+                    if (fp && filter.mode === "todo" && fp.set.has(r[0])) return false;
+                    if (fp && filter.mode === "done" && !fp.set.has(r[0])) return false;
                     return !term || r.join(" ").toLowerCase().includes(term);
                 });
                 if (!shownRows.length) return;
@@ -154,8 +161,7 @@
                 const cnt = p => got(p) + "/" + rows.length;
                 const mini = p => `<i class="mb"><i style="width:${got(p) / rows.length * 100}%"></i></i>`;
                 // Searching or using a "To visit" filter opens the leagues so the results are visible.
-                const open = !!term || filter !== "-1" || !collapsed.has(name);
-                html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${vis.map(p => `<span>${esc(label(p))}<br>${cnt(p)}${mini(p)}</span>`).join("")}</div>` + (open ? shownRows.map(r => {
+                const open = !!term || filter.mode !== "all" || !collapsed.has(name); html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${vis.map(p => `<span>${esc(label(p))}<br>${cnt(p)}${mini(p)}</span>`).join("")}</div>` + (open ? shownRows.map(r => {
                     const c = esc(r[0]);
                     const box = p => `<label><input type="checkbox" data-p="${p.id}" data-c="${c}" aria-label="${esc(label(p))} visited ${c}"${p.set.has(r[0]) ? " checked" : ""}${p.canEdit ? "" : " disabled"}></label>`;
                     return `<div class="r"><div><span class="t">${esc(r[1])}</span><span class="g">${c}, ${esc(r[2])}</span></div>${vis.map(box).join("")}</div>`;
@@ -197,7 +203,7 @@
 
         document.getElementById("fb").addEventListener("click", e => {
             const b = e.target.closest("button"); if (!b) return;
-            filter = b.dataset.f; render();
+            filter = { mode: b.dataset.mode, id: b.dataset.id || null }; render();
         });
 
         /* ---------- 5. THE GAMES LOG ---------- */
