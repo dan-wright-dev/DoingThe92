@@ -575,3 +575,103 @@ td button {
 .tg[aria-expanded="false"] .ch {
   transform: rotate(-90deg);
 }
+
+/* ---------- Quick wins: progress boxes, Show picker, search and filters ---------- */
+
+/* Progress boxes sit side by side when there's room, stacked with a divider when not. */
+.prog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0;
+  padding: 0;
+}
+
+.prog > div {
+  padding: 14px 16px;
+}
+
+.prog > div + div {
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 560px) {
+  .prog > div + div {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+/* "Show" picker: each person becomes a pill you tap on or off. */
+.pp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pp .ppl {
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pp label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: 500 14px Barlow, sans-serif;
+  cursor: pointer;
+}
+
+/* The real checkbox stays for keyboards and screen readers, but is hidden visually. */
+.pp input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.pp label:has(input:checked) {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--bg);
+}
+
+/* Search gets a full row; filter buttons sit neatly underneath. */
+.ctl {
+  margin-bottom: 10px;
+}
+
+.ctl input {
+  flex: 1 1 100%;
+}
+
+#fb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Mini progress bar under each person's count in a league heading. */
+.mb {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 4px auto 0;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.mb i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+  transition: width 0.3s;
+}

@@ -19,3 +19,5 @@
 
 /* The Network link in the status bar. */
 .cbar a { font-size: 13px; }
+
+.lock button.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }

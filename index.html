@@ -53,10 +53,9 @@
             <span id="fb"></span>
         </div>
 
-        <!-- The JavaScript builds the list of 92 grounds inside this empty div. -->
+        <!-- The JavaScript builds the list of grounds inside this empty div. -->
         <div id="out"></div>
 
-        <p class="note">Co-Authored With Claude.</p>
     </main>
 
     <!-- 1) The Supabase library, 2) cloud.js (login + saving), 3) this page's own code. Order matters. -->
@@ -64,7 +63,9 @@
     <script src="cloud.js"></script>
     <script>
         /* ---------- 1. THE DATA ----------
-           Each club is "club name|ground name|town". The code splits each on "|". */
+           Each club is "club name|ground name|town". The code splits each on "|".
+           Club names must be unique across the whole list, and existing ones must never be renamed
+           (ticks are saved by club name). */
         const T = [
             ["Premier League", [
                 "Arsenal|Emirates Stadium|London", "Aston Villa|Villa Park|Birmingham", "AFC Bournemouth|Vitality Stadium|Bournemouth", "Brentford|Gtech Community Stadium|London", "Brighton & Hove Albion|American Express Stadium|Brighton", "Chelsea|Stamford Bridge|London", "Coventry City|Coventry Building Society Arena|Coventry", "Crystal Palace|Selhurst Park|London", "Everton|Hill Dickinson Stadium|Liverpool", "Fulham|Craven Cottage|London", "Hull City|MKM Stadium|Hull", "Ipswich Town|Portman Road|Ipswich", "Leeds United|Elland Road|Leeds", "Liverpool|Anfield|Liverpool", "Manchester City|Etihad Stadium|Manchester", "Manchester United|Old Trafford|Manchester", "Newcastle United|St James’ Park|Newcastle", "Nottingham Forest|City Ground|Nottingham", "Sunderland|Stadium of Light|Sunderland", "Tottenham Hotspur|Tottenham Hotspur Stadium|London"]],
@@ -73,18 +74,33 @@
             ["League One", [
                 "AFC Wimbledon|Plough Lane|London", "Barnsley|Oakwell|Barnsley", "Blackpool|Bloomfield Road|Blackpool", "Bradford City|Valley Parade|Bradford", "Bromley|Hayes Lane|Bromley", "Burton Albion|Pirelli Stadium|Burton upon Trent", "Cambridge United|Abbey Stadium|Cambridge", "Doncaster Rovers|Eco-Power Stadium|Doncaster", "Huddersfield Town|John Smith’s Stadium|Huddersfield", "Leicester City|King Power Stadium|Leicester", "Leyton Orient|Brisbane Road|London", "Luton Town|Kenilworth Road|Luton", "Mansfield Town|Field Mill|Mansfield", "MK Dons|Stadium MK|Milton Keynes", "Notts County|Meadow Lane|Nottingham", "Oxford United|Kassam Stadium|Oxford", "Peterborough United|London Road|Peterborough", "Plymouth Argyle|Home Park|Plymouth", "Reading|Madejski Stadium|Reading", "Sheffield Wednesday|Hillsborough|Sheffield", "Stevenage|Lamex Stadium|Stevenage", "Stockport County|Edgeley Park|Stockport", "Wigan Athletic|Brick Community Stadium|Wigan", "Wycombe Wanderers|Adams Park|High Wycombe"]],
             ["League Two", [
-                "Accrington Stanley|Wham Stadium|Accrington", "Barnet|The Hive|London", "Bristol Rovers|Memorial Stadium|Bristol", "Cheltenham Town|Whaddon Road|Cheltenham", "Chesterfield|SMH Group Stadium|Chesterfield", "Colchester United|Colchester Community Stadium|Colchester", "Crawley Town|Broadfield Stadium|Crawley", "Crewe Alexandra|Mornflake Stadium|Crewe", "Exeter City|St James Park|Exeter", "Fleetwood Town|Highbury Stadium|Fleetwood", "Gillingham|Priestfield Stadium|Gillingham", "Grimsby Town|Blundell Park|Cleethorpes", "Newport County|Rodney Parade|Newport", "Northampton Town|Sixfields|Northampton", "Oldham Athletic|Boundary Park|Oldham", "Port Vale|Vale Park|Stoke-on-Trent", "Rochdale|Spotland|Rochdale", "Rotherham United|New York Stadium|Rotherham", "Salford City|Peninsula Stadium|Salford", "Shrewsbury Town|Croud Meadow|Shrewsbury", "Swindon Town|County Ground|Swindon", "Tranmere Rovers|Prenton Park|Birkenhead", "Walsall|Bescot Stadium|Walsall", "York City|LNER Community Stadium|York"]]
+                "Accrington Stanley|Wham Stadium|Accrington", "Barnet|The Hive|London", "Bristol Rovers|Memorial Stadium|Bristol", "Cheltenham Town|Whaddon Road|Cheltenham", "Chesterfield|SMH Group Stadium|Chesterfield", "Colchester United|Colchester Community Stadium|Colchester", "Crawley Town|Broadfield Stadium|Crawley", "Crewe Alexandra|Mornflake Stadium|Crewe", "Exeter City|St James Park|Exeter", "Fleetwood Town|Highbury Stadium|Fleetwood", "Gillingham|Priestfield Stadium|Gillingham", "Grimsby Town|Blundell Park|Cleethorpes", "Newport County|Rodney Parade|Newport", "Northampton Town|Sixfields|Northampton", "Oldham Athletic|Boundary Park|Oldham", "Port Vale|Vale Park|Stoke-on-Trent", "Rochdale|Spotland|Rochdale", "Rotherham United|New York Stadium|Rotherham", "Salford City|Peninsula Stadium|Salford", "Shrewsbury Town|Croud Meadow|Shrewsbury", "Swindon Town|County Ground|Swindon", "Tranmere Rovers|Prenton Park|Birkenhead", "Walsall|Bescot Stadium|Walsall", "York City|LNER Community Stadium|York"]],
+            ["National League", [
+                "AFC Fylde|Mill Farm Sports Village|Wesham", "Aldershot Town|The Recreation Ground|Aldershot", "Altrincham|Moss Lane|Altrincham", "Barrow|Holker Street|Barrow-in-Furness", "Boreham Wood|Meadow Park|Borehamwood", "Boston United|Boston Community Stadium|Boston", "Carlisle United|Brunton Park|Carlisle", "Eastleigh|Ten Acres|Eastleigh", "FC Halifax Town|The Shay|Halifax", "Forest Green Rovers|The New Lawn|Nailsworth", "Gateshead|Gateshead International Stadium|Gateshead", "Harrogate Town|Wetherby Road|Harrogate", "Hartlepool United|Victoria Park|Hartlepool", "Hornchurch|Hornchurch Stadium|London", "Kidderminster Harriers|Aggborough Stadium|Kidderminster", "Scunthorpe United|Glanford Park|Scunthorpe", "Solihull Moors|Damson Park|Solihull", "Southend United|Roots Hall|Southend-on-Sea", "Sutton United|Gander Green Lane|London", "Tamworth|The Lamb Ground|Tamworth", "Wealdstone|Grosvenor Vale|London", "Woking|Kingfield Stadium|Woking", "Worthing|Woodside Road|Worthing", "Yeovil Town|Huish Park|Yeovil"]],
+            ["National League North", [
+                "AFC Telford United|New Bucks Head|Telford", "Bedford Town|The Eyrie|Bedford", "Brackley Town|St James Park|Brackley", "Buxton|The Silverlands|Buxton", "Chester|Deva Stadium|Chester", "Chorley|Victory Park|Chorley", "Darlington|Blackwell Meadows|Darlington", "Harborough Town|Bowden Park|Market Harborough", "Hebburn Town|The Green Energy Sports Ground|Hebburn", "Hednesford Town|Keys Park|Hednesford", "Hereford|Edgar Street|Hereford", "King’s Lynn Town|The Walks|King’s Lynn", "Macclesfield|Moss Rose|Macclesfield", "Marine|Rossett Park|Crosby", "Merthyr Town|Penydarren Park|Merthyr Tydfil", "Morecambe|Mazuma Mobile Stadium|Morecambe", "Oxford City|Marsh Lane|Oxford", "Radcliffe|Stainton Park|Radcliffe", "Scarborough Athletic|Scarborough Sports Village|Scarborough", "South Shields|Mariners Park|South Shields", "Southport|Haig Avenue|Southport", "Spalding United|Sir Halley Stewart Field|Spalding", "Spennymoor Town|The Brewery Field|Spennymoor", "Worksop Town|Sandy Lane|Worksop"]],
+            ["National League South", [
+                "AFC Totton|Testwood Stadium|Totton", "Billericay Town|New Lodge|Billericay", "Braintree Town|Cressing Road|Braintree", "Chelmsford City|Melbourne Stadium|Chelmsford", "Chesham United|The Meadow|Chesham", "Dagenham & Redbridge|Victoria Road|London", "Dorking Wanderers|Meadowbank Stadium|Dorking", "Dover Athletic|Crabble Athletic Ground|Dover", "Ebbsfleet United|Stonebridge Road|Northfleet", "Farnborough|Cherrywood Road|Farnborough", "Farnham Town|The Memorial Ground|Farnham", "Folkestone Invicta|Cheriton Road|Folkestone", "Hampton & Richmond Borough|Beveree Stadium|London", "Hemel Hempstead Town|Vauxhall Road|Hemel Hempstead", "Horsham|Hop Oast Stadium|Horsham", "Maidenhead United|York Road|Maidenhead", "Maidstone United|Gallagher Stadium|Maidstone", "Salisbury|Raymond McEnhill Stadium|Salisbury", "Slough Town|Arbour Park|Slough", "Tonbridge Angels|Longmead Stadium|Tonbridge", "Torquay United|Plainmoor|Torquay", "Truro City|Truro City Stadium|Truro", "Walton & Hersham|Elmbridge Sports Hub|Walton-on-Thames", "Weston-super-Mare|Woodspring Stadium|Weston-super-Mare"]],
+            ["Scottish Premiership", [
+                "Aberdeen|Pittodrie Stadium|Aberdeen", "Celtic|Celtic Park|Glasgow", "Dundee|Dens Park|Dundee", "Dundee United|Tannadice Park|Dundee", "Falkirk|Falkirk Stadium|Falkirk", "Heart of Midlothian|Tynecastle Park|Edinburgh", "Hibernian|Easter Road|Edinburgh", "Kilmarnock|Rugby Park|Kilmarnock", "Motherwell|Fir Park|Motherwell", "Rangers|Ibrox Stadium|Glasgow", "St Johnstone|McDiarmid Park|Perth", "St Mirren|SMISA Stadium|Paisley"]],
+            ["Scottish Championship", [
+                "Arbroath|Gayfield Park|Arbroath", "Ayr United|Somerset Park|Ayr", "Dunfermline Athletic|East End Park|Dunfermline", "Greenock Morton|Cappielow|Greenock", "Inverness Caledonian Thistle|Caledonian Stadium|Inverness", "Livingston|Almondvale Stadium|Livingston", "Partick Thistle|Firhill Stadium|Glasgow", "Queen’s Park|Lesser Hampden|Glasgow", "Raith Rovers|Stark’s Park|Kirkcaldy", "Stenhousemuir|Ochilview Park|Stenhousemuir"]],
+            ["Scottish League One", [
+                "Airdrieonians|Excelsior Stadium|Airdrie", "Alloa Athletic|Recreation Park|Alloa", "Cove Rangers|Balmoral Stadium|Aberdeen", "East Fife|Bayview Stadium|Methil", "East Kilbride|K-Park Training Academy|East Kilbride", "Hamilton Academical|New Douglas Park|Hamilton", "Montrose|Links Park|Montrose", "Peterhead|Balmoor Stadium|Peterhead", "Queen of the South|Palmerston Park|Dumfries", "Ross County|Global Energy Stadium|Dingwall"]],
+            ["Scottish League Two", [
+                "Annan Athletic|Galabank|Annan", "Clyde|New Douglas Park|Hamilton", "Dumbarton|The Rock|Dumbarton", "Edinburgh City|Meadowbank Stadium|Edinburgh", "Elgin City|Borough Briggs|Elgin", "Forfar Athletic|Station Park|Forfar", "Kelty Hearts|New Central Park|Kelty", "Stirling Albion|Forthbank Stadium|Stirling", "Stranraer|Stair Park|Stranraer", "The Spartans|Ainslie Park|Edinburgh"]]
         ];
 
         /* ---------- 2. STATE ----------
            me = you. people = you plus everyone in your network (from cloud.js).
            shown = the ids of the people whose columns are on screen.
            filter = "-1" for all, or the id of the person whose unvisited grounds to list.
-           term = search text. */
+           term = search text.
+           collapsed = names of leagues that are currently collapsed (all start collapsed). */
         let me = null, people = [], shown = new Set(), filter = "-1", term = "";
         const total = T.reduce((s, [, l]) => s + l.length, 0);
-        const label = p => p.id === me.id ? "You" : p.name;
-        let collapsed = new Set();   // names of leagues that are currently collapsed
+        const label = p => p.id === me.id ? (me.name || "You") : p.name;
+        let collapsed = new Set(T.map(([name]) => name));
 
         // Which columns were switched on last time (remembered in this browser only; harmless if unavailable).
         function loadShown() { try { return JSON.parse(localStorage.getItem("doing-the-92-shown")) || [] } catch (e) { return [] } }
@@ -129,9 +145,12 @@
                     return !term || r.join(" ").toLowerCase().includes(term);
                 });
                 if (!shownRows.length) return;
-                const cnt = p => rows.filter(r => p.set.has(r[0])).length + "/" + rows.length;
-                const open = !!term || !collapsed.has(name);   // searching always shows matches
-                html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${vis.map(p => `<span>${esc(label(p))}<br>${cnt(p)}</span>`).join("")}</div>` + (open ? shownRows.map(r => {
+                const got = p => rows.filter(r => p.set.has(r[0])).length;
+                const cnt = p => got(p) + "/" + rows.length;
+                const mini = p => `<i class="mb"><i style="width:${got(p) / rows.length * 100}%"></i></i>`;
+                // Searching or using a "To visit" filter opens the leagues so the results are visible.
+                const open = !!term || filter !== "-1" || !collapsed.has(name);
+                html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${vis.map(p => `<span>${esc(label(p))}<br>${cnt(p)}${mini(p)}</span>`).join("")}</div>` + (open ? shownRows.map(r => {
                     const c = esc(r[0]);
                     const box = p => `<label><input type="checkbox" data-p="${p.id}" data-c="${c}" aria-label="${esc(label(p))} visited ${c}"${p.set.has(r[0]) ? " checked" : ""}${p.canEdit ? "" : " disabled"}></label>`;
                     return `<div class="r"><div><span class="t">${esc(r[1])}</span><span class="g">${c}, ${esc(r[2])}</span></div>${vis.map(box).join("")}</div>`;
@@ -151,6 +170,7 @@
             await Cloud.mutate(p.id, row => ({ ticks: add ? [...new Set([...row.ticks, c])] : row.ticks.filter(x => x !== c), games: row.games }));
             render();
         });
+
         // Clicking a league heading collapses or expands it.
         document.getElementById("out").addEventListener("click", e => {
             const b = e.target.closest(".tg"); if (!b) return;
@@ -158,6 +178,7 @@
             collapsed.has(l) ? collapsed.delete(l) : collapsed.add(l);
             render();
         });
+
         // Tick boxes in the "Show" picker.
         document.getElementById("pp").addEventListener("change", e => {
             const id = e.target.dataset.id; if (!id) return;
