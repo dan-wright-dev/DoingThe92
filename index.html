@@ -46,7 +46,12 @@
 
         <!-- Who to show columns for. The JavaScript fills this in. -->
         <div class="pp" id="pp"></div>
-
+        <!-- Switch the list between leagues, clubs and grounds. -->
+        <div class="ctl" id="vb">
+            <button type="button" data-view="league">Leagues</button>
+            <button type="button" data-view="club">Clubs</button>
+            <button type="button" data-view="ground">Grounds</button>
+        </div>
         <!-- Search box and filter buttons. The filter buttons are built by the JavaScript (one per person shown). -->
         <div class="ctl">
             <input id="q" type="search" placeholder="Search club, ground or town" aria-label="Search">
@@ -107,7 +112,9 @@
 
         const label = p => p.id === me.id ? (me.name || "You") : p.name;
         let collapsed = new Set(T.map(([name]) => name));
-
+        // Leagues, clubs or grounds (remembered in this browser only).
+        let view = loadView();
+        function loadView() { try { const v = localStorage.getItem("doing-the-92-view"); return ["league", "club", "ground"].includes(v) ? v : "league" } catch (e) { return "league" } }
         // Which columns were switched on last time (remembered in this browser only; harmless if unavailable).
         function loadShown() { try { return JSON.parse(localStorage.getItem("doing-the-92-shown")) || [] } catch (e) { return [] } }
         function saveShown() { try { localStorage.setItem("doing-the-92-shown", JSON.stringify([...shown])) } catch (e) { } }
@@ -144,30 +151,50 @@
             document.getElementById("fb").innerHTML = buttons.map(([f, t]) =>
                 `<button data-mode="${f.mode}" data-id="${f.id || ""}" aria-pressed="${keyOf(f) === keyOf(filter)}">${esc(t)}</button>`
             ).join("");
-            // The list of grounds. --n tells the CSS how many tick columns there are.
+            // The list. --n tells the CSS how many tick columns there are.
             const out = document.getElementById("out");
             out.style.setProperty("--n", vis.length);
+            const everyRow = T.flatMap(([, list]) => list.map(r => r.split("|")));
+            // Keep only rows matching the filter button and the search box.
+            const keep = r => {
+                if (fp && filter.mode === "todo" && fp.set.has(r[0])) return false;
+                if (fp && filter.mode === "done" && !fp.set.has(r[0])) return false;
+                return !term || r.join(" ").toLowerCase().includes(term);
+            };
+            // Counts under each column heading: how many of these rows each person has ticked.
+            const headCounts = rows => vis.map(p => {
+                const got = rows.filter(r => p.set.has(r[0])).length;
+                return `<span>${esc(label(p))}<br>${got}/${rows.length}<i class="mb"><i style="width:${got / rows.length * 100}%"></i></i></span>`;
+            }).join("");
+            // One row with its tick boxes. Clubs list the club first; leagues and grounds list the ground first.
+            const rowHtml = r => {
+                const c = esc(r[0]);
+                const box = p => `<label><input type="checkbox" data-p="${p.id}" data-c="${c}" aria-label="${esc(label(p))} visited ${c}"${p.set.has(r[0]) ? " checked" : ""}${p.canEdit ? "" : " disabled"}></label>`;
+                const [main, sub] = view === "club" ? [r[0], r[1]] : [r[1], r[0]];
+                return `<div class="r"><div><span class="t">${esc(main)}</span><span class="g">${esc(sub)}, ${esc(r[2])}</span></div>${vis.map(box).join("")}</div>`;
+            };
+
             let html = "";
-            T.forEach(([name, list]) => {
-                const rows = list.map(r => r.split("|"));
-                // Keep only rows matching the filter button and the search box.
-                const shownRows = rows.filter(r => {
-                    if (fp && filter.mode === "todo" && fp.set.has(r[0])) return false;
-                    if (fp && filter.mode === "done" && !fp.set.has(r[0])) return false;
-                    return !term || r.join(" ").toLowerCase().includes(term);
+            if (view === "league") {
+                // Grouped under league headings, which can be collapsed.
+                T.forEach(([name, list]) => {
+                    const rows = list.map(r => r.split("|"));
+                    const shownRows = rows.filter(keep);
+                    if (!shownRows.length) return;
+                    // Searching or using a "To visit" filter opens the leagues so the results are visible.
+                    const open = !!term || filter.mode !== "all" || !collapsed.has(name);
+                    html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${headCounts(rows)}</div>` + (open ? shownRows.map(rowHtml).join("") : "");
                 });
-                if (!shownRows.length) return;
-                const got = p => rows.filter(r => p.set.has(r[0])).length;
-                const cnt = p => got(p) + "/" + rows.length;
-                const mini = p => `<i class="mb"><i style="width:${got(p) / rows.length * 100}%"></i></i>`;
-                // Searching or using a "To visit" filter opens the leagues so the results are visible.
-                const open = !!term || filter.mode !== "all" || !collapsed.has(name); html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><span class="ch">▾</span> ${name}</button></h2>${vis.map(p => `<span>${esc(label(p))}<br>${cnt(p)}${mini(p)}</span>`).join("")}</div>` + (open ? shownRows.map(r => {
-                    const c = esc(r[0]);
-                    const box = p => `<label><input type="checkbox" data-p="${p.id}" data-c="${c}" aria-label="${esc(label(p))} visited ${c}"${p.set.has(r[0]) ? " checked" : ""}${p.canEdit ? "" : " disabled"}></label>`;
-                    return `<div class="r"><div><span class="t">${esc(r[1])}</span><span class="g">${c}, ${esc(r[2])}</span></div>${vis.map(box).join("")}</div>`;
-                }).join("") : "");
-            });
+            } else {
+                // Clubs or grounds: one flat A to Z list across every league.
+                const key = view === "club" ? 0 : 1;
+                const shownRows = everyRow.filter(keep).sort((a, b) => a[key].localeCompare(b[key]));
+                if (shownRows.length) html = `<div class="hd"><h2>${view === "club" ? "All clubs" : "All grounds"}</h2>${headCounts(everyRow)}</div>` + shownRows.map(rowHtml).join("");
+            }
             out.innerHTML = html || '<p class="empty">No grounds match.</p>';
+            // Highlight the view button in use.
+            document.querySelectorAll("#vb button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+            renderLog();
             renderLog();
         }
 
@@ -205,7 +232,13 @@
             const b = e.target.closest("button"); if (!b) return;
             filter = { mode: b.dataset.mode, id: b.dataset.id || null }; render();
         });
-
+        // The Leagues / Clubs / Grounds buttons.
+        document.getElementById("vb").addEventListener("click", e => {
+            const b = e.target.closest("button[data-view]"); if (!b) return;
+            view = b.dataset.view;
+            try { localStorage.setItem("doing-the-92-view", view) } catch (err) { }
+            render();
+        });
         /* ---------- 5. THE GAMES LOG ---------- */
         // G: G["Bristol Rovers"] gives ["Bristol Rovers", "Memorial Stadium", "Bristol"].
         const G = {}; T.forEach(([, l]) => l.forEach(r => { const x = r.split("|"); G[x[0]] = x }));
