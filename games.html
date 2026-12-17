@@ -4,8 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Games log | Doing the 92</title>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
+    <title>Logged games - Doing the 92</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cloud.css">
@@ -13,163 +14,469 @@
 
 <body>
     <main>
-        <a class="back" href="index.html">Back to the 92</a>
-        <h1>Games log</h1>
-
-        <!-- Filled in by the JavaScript, e.g. "2 games logged. You: 2, Seth: 1." -->
-        <p class="sub" id="sum"></p>
-
-        <div class="tw">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Home</th>
-                        <th class="n">Score</th>
-                        <th>Away</th>
-                        <th>Ground</th>
-                        <th class="n">Attendance</th>
-                        <th class="n">Away att.</th>
-                        <th>Who</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody id="rows"></tbody>
-            </table>
+        <div class="gh-top">
+            <div>
+                <h1>Logged games</h1>
+                <p class="sub"><a href="index.html" class="back">Back to the 92</a></p>
+            </div>
+            <div class="gh-meta" id="summary" aria-live="polite"></div>
         </div>
 
-        <!-- Edit pop-up. showModal() opens it and close() hides it. -->
+        <div class="gh-filters" aria-label="Filter logged games">
+            <label>Attendee
+                <select id="f_who">
+                    <option value="all">All attendees</option>
+                    <option value="me">Me</option>
+                </select>
+            </label>
+            <label>Search ground or match
+                <input type="search" id="f_q" placeholder="Filter by ground, club, or team" autocomplete="off">
+            </label>
+            <div class="gh-actions">
+                <button type="button" id="f_csv">Export CSV</button>
+                <button type="button" id="f_json">Export JSON</button>
+                <button type="button" id="f_clear" class="gh-reset">Reset</button>
+            </div>
+        </div>
+
+        <div id="list"></div>
+        <p id="err" class="err" role="alert"></p>
+
         <dialog id="ed">
             <form id="ef" class="gf">
-                <h2 class="wide">Edit game</h2>
-                <p class="wide" id="eg"></p>
-                <label>Date<input type="date" id="ed-d" required></label>
-                <label>Home team<input id="ed-h" maxlength="40"></label>
-                <label>Away team<input id="ed-a" maxlength="40"></label>
-                <label>Home goals<input id="ed-hg" type="number" min="0" max="99" inputmode="numeric"></label>
-                <label>Away goals<input id="ed-ag" type="number" min="0" max="99" inputmode="numeric"></label>
-                <label>Attendance<input id="ed-at" type="number" min="0" inputmode="numeric"></label>
-                <label>Away attendance<input id="ed-aa" type="number" min="0" inputmode="numeric"></label>
-                <!-- Filled in by the JavaScript when the pop-up opens. -->
+                <h2>Edit game</h2>
+                <label>Date<input type="date" id="ed_d" required></label>
+                <label>Ground<input id="ed_g" list="egdl" placeholder="Search ground or club" autocomplete="off"
+                        required><datalist id="egdl"></datalist></label>
+                <label>Home team<input id="ed_h" maxlength="40" required></label>
+                <label>Away team<input id="ed_a" maxlength="40" required></label>
+                <label>Home goals<input id="ed_hg" type="number" min="0" max="99" inputmode="numeric"></label>
+                <label>Away goals<input id="ed_ag" type="number" min="0" max="99" inputmode="numeric"></label>
+                <label>Attendance<input type="number" min="0" inputmode="numeric"></label>
+                <label>Away attendance<input type="number" min="0" inputmode="numeric"></label>
                 <div class="who2" id="ewho"></div>
-                <div class="wide btns">
+                <div class="wide">
                     <button type="submit">Save changes</button>
                     <button type="button" id="ecancel">Cancel</button>
                 </div>
                 <p id="eerr" class="err" role="alert"></p>
             </form>
         </dialog>
-
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
     <script src="cloud.js"></script>
     <script>
-        /* ---------- 1. STATE ----------
-           me = you. people = you plus everyone in your network (from cloud.js), each with their own games.
-           A game is stored in every attendee's own record, so we merge copies that share an id.
-           Visits to grounds live in their own table: adding someone to a game records a visit for them. */
-        let me = null, people = [], editId = null;
-        const $ = id => document.getElementById(id);
-        const label = p => p.id === me.id ? "You" : p.name;
+        let me = null, people = [], sharedGames = [], G = {}, CL = {};
+        let editingId = null;
+        let whoFilter = "all";
+        let queryFilter = "";
 
-        function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") }
-        const n = v => v === "" || v == null ? "" : Number(v).toLocaleString("en-GB");
+        const fWho = document.getElementById("f_who");
+        const fQ = document.getElementById("f_q");
+        const fCsv = document.getElementById("f_csv");
+        const fJson = document.getElementById("f_json");
+        const fClear = document.getElementById("f_clear");
+        const summaryEl = document.getElementById("summary");
 
-        // One entry per game: { g: the game, who: [people who have it in their log] }.
-        function allGames() {
-            const m = new Map();
-            people.forEach(p => (p.games || []).forEach(g => {
-                let e = m.get(g.id);
-                if (!e) { e = { g, who: [] }; m.set(g.id, e) }
-                else if (p.id === me.id) e.g = g;   // prefer your own copy
-                e.who.push(p);
-            }));
-            return [...m.values()];
+        const label = p => p.id === me.id ? (me.name || "You") : p.name;
+
+        function esc(s) {
+            return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
         }
 
-        /* ---------- 2. DRAW THE TABLE ---------- */
+        function csvCell(v) {
+            const str = String(v ?? "");
+            if (/[",\n\r]/.test(str)) {
+                return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
+        }
+
+        function downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function exportStamp() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function syncWhoOptions() {
+            if (!me) return;
+            const prev = fWho.value || whoFilter || "all";
+            const options = [
+                `<option value="all">All attendees</option>`,
+                `<option value="me">${esc(me.name ? `${me.name} (Me)` : "Me")}</option>`
+            ];
+
+            people
+                .filter(p => p.id !== me.id)
+                .forEach(p => {
+                    options.push(`<option value="${esc(p.id)}">${esc(p.name || "Connected user")}</option>`);
+                });
+
+            fWho.innerHTML = options.join("");
+            const validValues = new Set([...fWho.options].map(o => o.value));
+            whoFilter = validValues.has(prev) ? prev : "all";
+            fWho.value = whoFilter;
+        }
+
+        function setCatalog(list) {
+            const T = Array.isArray(list) ? list : [];
+            G = {};
+            T.forEach(([, rows]) => rows.forEach(r => {
+                const x = r.split("|");
+                G[x[0]] = x;
+            }));
+
+            const cl = {};
+            document.getElementById("egdl").innerHTML = Object.values(G)
+                .sort((a, b) => a[1].localeCompare(b[1]))
+                .map(r => {
+                    const v = r[1] + " (" + r[0] + ")";
+                    cl[v.toLowerCase()] = r[0];
+                    cl[r[1].toLowerCase()] = cl[r[1].toLowerCase()] || r[0];
+                    cl[r[0].toLowerCase()] = r[0];
+                    return `<option value="${esc(v)}"></option>`;
+                }).join("");
+            CL = cl;
+        }
+
+        function allGames() {
+            const byId = new Map();
+            const source = (sharedGames && sharedGames.length)
+                ? sharedGames
+                : people.flatMap(p => p.games || []);
+
+            source.forEach(g => {
+                if (!g || !g.id || byId.has(g.id)) return;
+                const attendeeIds = Array.isArray(g.attendeeIds) ? g.attendeeIds : [];
+                const who = Array.isArray(g.names) && g.names.length
+                    ? g.names
+                    : attendeeIds.map(id => {
+                        const match = people.find(p => p.id === id);
+                        return match ? label(match) : "Unknown";
+                    });
+                byId.set(g.id, { ...g, attendeeIds, who });
+            });
+
+            return [...byId.values()].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        }
+
+        function filteredGames() {
+            const targetWho = whoFilter === "me" ? me.id : whoFilter;
+            const q = queryFilter.trim().toLowerCase();
+
+            return allGames().filter(g => {
+                if (targetWho !== "all") {
+                    const ids = Array.isArray(g.attendeeIds) ? g.attendeeIds : [];
+                    if (!ids.includes(targetWho)) return false;
+                }
+
+                if (q) {
+                    const catalogGround = (g.club && G[g.club]) ? G[g.club][1] : "";
+                    const haystack = [
+                        g.date,
+                        g.ground,
+                        catalogGround,
+                        g.club,
+                        g.home,
+                        g.away,
+                        g.match,
+                        ...(g.who || [])
+                    ].join(" ").toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                }
+
+                return true;
+            });
+        }
+
+        function canModifyGame(game) {
+            if (!game) return false;
+            if (game.createdBy === me.id) return true;
+            const ids = game.attendeeIds || [];
+            return ids.some(id => {
+                const person = people.find(p => p.id === id);
+                return person && person.canEdit;
+            });
+        }
+
+        function fmtScore(g) {
+            if (g.hg === "" || g.hg == null || g.ag === "" || g.ag == null) return "";
+            return `${g.hg} - ${g.ag}`;
+        }
+
+        function fmtAtt(g) {
+            const main = g.att !== "" && g.att != null ? Number(g.att).toLocaleString("en-GB") : "";
+            const away = g.aatt !== "" && g.aatt != null ? Number(g.aatt).toLocaleString("en-GB") : "";
+            if (!main && !away) return "";
+            return away ? `${main || "—"} (${away} away)` : main;
+        }
+
+        function renderSummary(totalCount, shownCount, games) {
+            const uniqueGrounds = new Set(
+                games.map(g => (g.club || g.ground || "").trim().toLowerCase()).filter(Boolean)
+            ).size;
+            const countText = shownCount === totalCount
+                ? `${totalCount} ${totalCount === 1 ? "game" : "games"}`
+                : `${shownCount} of ${totalCount} games`;
+            summaryEl.innerHTML =
+                `<span class="gh-pill">${esc(countText)}</span>` +
+                `<span class="gh-pill">${uniqueGrounds} ${uniqueGrounds === 1 ? "ground" : "grounds"}</span>`;
+        }
+
         function render() {
             if (!me) return;
-            const list = allGames();
-            $("sum").textContent = list.length + (list.length === 1 ? " game" : " games") + " logged. " + people.map(p => label(p) + ": " + p.games.length).join(", ") + ".";
+            const totalGames = allGames();
+            const games = filteredGames();
+            const listEl = document.getElementById("list");
+            renderSummary(totalGames.length, games.length, games);
 
-            const rows = $("rows");
-            if (!list.length) { rows.innerHTML = '<tr><td colspan="9">No games logged yet.</td></tr>'; return }
+            fCsv.disabled = games.length === 0;
+            fJson.disabled = games.length === 0;
 
-            rows.innerHTML = list.sort((a, b) => (b.g.date || "").localeCompare(a.g.date || "")).map(({ g, who }) => {
-                const d = new Date(g.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-                const sc = g.hg === "" || g.hg == null || g.ag === "" || g.ag == null ? "–" : g.hg + "–" + g.ag;
-                return `<tr><td>${esc(d)}</td><td>${esc(g.home || g.match || "")}</td><td class="n">${esc(sc)}</td><td>${esc(g.away || "")}</td><td>${esc(g.ground || g.club)}</td><td class="n">${n(g.att)}</td><td class="n">${n(g.aatt)}</td><td>${esc(who.map(label).join(", "))}</td><td><button data-act="edit" data-id="${esc(g.id)}" aria-label="Edit game on ${esc(d)}">Edit</button><button data-act="rm" data-id="${esc(g.id)}" aria-label="Remove game on ${esc(d)}">Remove</button></td></tr>`;
-            }).join("");
+            if (!games.length) {
+                const msg = (whoFilter !== "all" || queryFilter.trim())
+                    ? "No games match the current filters."
+                    : "No games logged yet.";
+                listEl.innerHTML = `<p class="empty">${msg}</p>`;
+                return;
+            }
+
+            listEl.innerHTML = `<div class="tw"><table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Ground</th>
+                        <th>Match</th>
+                        <th class="n">Score</th>
+                        <th class="n">Attendance</th>
+                        <th>Who went</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${games.map(g => {
+                        const matchText = (g.home || g.away)
+                            ? `${g.home || "?"} v ${g.away || "?"}`
+                            : (g.match || g.club || "");
+                        const whoTags = (g.who || []).map(name =>
+                            `<span class="gh-tag">${esc(name)}</span>`
+                        ).join("");
+                        const editable = canModifyGame(g);
+                        const actions = editable
+                            ? `<div class="gh-actions"><button type="button" data-edit="${esc(g.id)}">Edit</button><button type="button" data-del="${esc(g.id)}">Remove</button></div>`
+                            : "";
+                        return `<tr>
+                            <td class="gh-date">${esc(g.date)}</td>
+                            <td>${esc(g.ground || g.club || "")}</td>
+                            <td class="gh-match-main">${esc(matchText)}</td>
+                            <td class="n">${esc(fmtScore(g))}</td>
+                            <td class="n">${esc(fmtAtt(g))}</td>
+                            <td><div class="gh-who-list">${whoTags}</div></td>
+                            <td>${actions}</td>
+                        </tr>`;
+                    }).join("")}
+                </tbody>
+            </table></div>`;
         }
 
-        /* ---------- 3. EDITING AND REMOVING ---------- */
-        $("rows").addEventListener("click", async e => {
-            const id = e.target.dataset.id, act = e.target.dataset.act; if (!id) return;
-            if (act === "edit") return openEdit(id);
-            if (act === "rm" && confirm("Remove this game?")) {
-                const entry = allGames().find(x => x.g.id === id); if (!entry) return;
-                // Removes it from every attendee's log that you are allowed to edit.
-                // Visits are kept: removing a game from the log does not undo the visit.
-                await Promise.all(entry.who.filter(p => p.canEdit).map(p =>
-                    Cloud.mutate(p.id, row => ({ ticks: row.ticks, games: row.games.filter(x => x.id !== id) }))));
-                render();
-            }
+        fCsv.addEventListener("click", () => {
+            if (!me) return;
+            const games = filteredGames();
+            if (!games.length) return;
+            const headers = [
+                "id", "date", "ground", "club", "home_team", "away_team",
+                "home_goals", "away_goals", "attendance", "away_attendance", "who_went"
+            ];
+            const lines = [
+                headers.map(csvCell).join(","),
+                ...games.map(g => [
+                    g.id,
+                    g.date ?? "",
+                    g.ground ?? "",
+                    g.club ?? "",
+                    g.home ?? g.match ?? "",
+                    g.away ?? "",
+                    g.hg ?? "",
+                    g.ag ?? "",
+                    g.att ?? "",
+                    g.aatt ?? "",
+                    (g.who || []).join("; ")
+                ].map(csvCell).join(","))
+            ];
+            downloadFile(`doing-the-92-games-${exportStamp()}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8");
         });
 
-        function openEdit(id) {
-            const entry = allGames().find(x => x.g.id === id); if (!entry) return;
-            const g = entry.g; editId = id;
-            $("eg").textContent = g.ground || g.club;   // the ground can't be changed here
-            $("ed-d").value = g.date;
-            $("ed-h").value = g.home || g.match || "";
-            $("ed-a").value = g.away || "";
-            $("ed-hg").value = g.hg ?? "";
-            $("ed-ag").value = g.ag ?? "";
-            $("ed-at").value = g.att ?? "";
-            $("ed-aa").value = g.aatt ?? "";
-            // Everyone you can edit, plus anyone already in the game (view-only people are locked).
-            $("ewho").innerHTML = "<span>Who went</span>" + people.filter(p => p.canEdit || entry.who.includes(p)).map(p =>
-                `<label><input type="checkbox" value="${p.id}"${entry.who.includes(p) ? " checked" : ""}${p.canEdit ? "" : " disabled"}>${esc(label(p))}</label>`).join("");
-            $("eerr").textContent = "";
-            $("ed").showModal();
-        }
+        fJson.addEventListener("click", () => {
+            if (!me) return;
+            const games = filteredGames();
+            if (!games.length) return;
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                exportedBy: { id: me.id, name: me.name || "You" },
+                filters: { who: whoFilter, query: queryFilter.trim() },
+                count: games.length,
+                games
+            };
+            downloadFile(
+                `doing-the-92-games-${exportStamp()}.json`,
+                JSON.stringify(payload, null, 2),
+                "application/json;charset=utf-8"
+            );
+        });
 
-        $("ecancel").addEventListener("click", () => $("ed").close());
-
-        $("ef").addEventListener("submit", async e => {
-            e.preventDefault();
-            const entry = allGames().find(x => x.g.id === editId); if (!entry) return;
-            const boxes = [...$("ewho").querySelectorAll("input")];
-            const checked = boxes.filter(x => x.checked);
-            if (!checked.length) { $("eerr").textContent = "Tick at least one person who went."; return }
-            const ids = checked.map(x => x.value);   // includes any locked view-only people
-            const names = ids.map(i => label(people.find(p => p.id === i)));
-
-            const g = { ...entry.g, date: $("ed-d").value, home: $("ed-h").value.trim(), away: $("ed-a").value.trim(), hg: $("ed-hg").value, ag: $("ed-ag").value, att: $("ed-at").value, aatt: $("ed-aa").value, names };
-            delete g.match;   // older games used "match"; home/away replace it
-
-            const results = await Promise.all(people.filter(p => p.canEdit).map(async p => {
-                const had = entry.who.includes(p), want = ids.includes(p.id);
-                if (!had && !want) return true;
-                // Someone newly added to the game gets a visit to its ground.
-                if (want && !had && !(await Cloud.visit(p.id, Cloud.groundOf(g.club), true))) return false;
-                return Cloud.mutate(p.id, row => ({
-                    ticks: row.ticks,
-                    games: want
-                        ? (row.games.some(x => x.id === g.id) ? row.games.map(x => x.id === g.id ? g : x) : [...row.games, g])
-                        : row.games.filter(x => x.id !== g.id)
-                }));
-            }));
-
-            if (!results.every(Boolean)) { $("eerr").textContent = "Some changes did not save. Check the status at the top."; return }
-            $("ed").close();
+        fWho.addEventListener("change", () => {
+            whoFilter = fWho.value;
             render();
         });
 
-        /* ---------- 4. START ---------- */
-        Cloud.start(state => { me = state.me; people = state.people; render() });
+        fQ.addEventListener("input", () => {
+            queryFilter = fQ.value;
+            render();
+        });
+
+        fClear.addEventListener("click", () => {
+            whoFilter = "all";
+            queryFilter = "";
+            fWho.value = "all";
+            fQ.value = "";
+            render();
+        });
+
+        const dlg = document.getElementById("ed");
+        const ef = document.getElementById("ef");
+        const ed_d = document.getElementById("ed_d");
+        const ed_g = document.getElementById("ed_g");
+        const ed_h = document.getElementById("ed_h");
+        const ed_a = document.getElementById("ed_a");
+        const ed_hg = document.getElementById("ed_hg");
+        const ed_ag = document.getElementById("ed_ag");
+        const ed_at = document.getElementById("ed_at");
+        const ed_aa = document.getElementById("ed_aa");
+        const ewho = document.getElementById("ewho");
+        const eerr = document.getElementById("eerr");
+        const pageErr = document.getElementById("err");
+
+        function openEdit(game) {
+            editingId = game.id;
+            eerr.textContent = "";
+            ed_d.value = game.date || "";
+            ed_g.value = game.club && G[game.club]
+                ? `${G[game.club][1]} (${G[game.club][0]})`
+                : (game.ground || "");
+            ed_h.value = game.home || game.match || "";
+            ed_a.value = game.away || "";
+            ed_hg.value = game.hg ?? "";
+            ed_ag.value = game.ag ?? "";
+            ed_at.value = game.att ?? "";
+            ed_aa.value = game.aatt ?? "";
+
+            const selectedIds = new Set(game.attendeeIds || []);
+            ewho.innerHTML = "<span>Who went</span>" + people.filter(p => p.canEdit).map(p =>
+                `<label><input type="checkbox" value="${p.id}"${selectedIds.has(p.id) ? " checked" : ""}>${esc(label(p))}</label>`
+            ).join("");
+
+            if (typeof dlg.showModal === "function") dlg.showModal();
+            else dlg.setAttribute("open", "");
+        }
+
+        function closeEdit() {
+            editingId = null;
+            if (typeof dlg.close === "function" && dlg.open) dlg.close();
+            else dlg.removeAttribute("open");
+        }
+
+        document.getElementById("ecancel").addEventListener("click", closeEdit);
+
+        document.getElementById("list").addEventListener("click", async e => {
+            pageErr.textContent = "";
+            const delBtn = e.target.closest("button[data-del]");
+            if (delBtn) {
+                const id = delBtn.dataset.del;
+                const target = allGames().find(x => x.id === id);
+                const matchLabel = target
+                    ? `${target.home || "?"} v ${target.away || "?"} (${target.date || ""})`
+                    : "this logged game";
+                if (!window.confirm(`Remove ${matchLabel}?`)) return;
+
+                const ok = await Cloud.deleteGame(id);
+                if (!ok) {
+                    pageErr.textContent = "Could not remove game. Check the status message and try again.";
+                    return;
+                }
+                if (editingId === id) closeEdit();
+                render();
+                return;
+            }
+
+            const editBtn = e.target.closest("button[data-edit]");
+            if (editBtn) {
+                const id = editBtn.dataset.edit;
+                const game = allGames().find(x => x.id === id);
+                if (game) openEdit(game);
+            }
+        });
+
+        ef.addEventListener("submit", async e => {
+            e.preventDefault();
+            if (!editingId) return;
+            const current = allGames().find(x => x.id === editingId);
+            if (!current) return;
+
+            const ids = [...ewho.querySelectorAll("input:checked")].map(x => x.value);
+            if (!ids.length) {
+                eerr.textContent = "Tick at least one person who went.";
+                return;
+            }
+
+            const typedClub = CL[ed_g.value.trim().toLowerCase()] || "";
+            if (!typedClub || !G[typedClub]) {
+                eerr.textContent = "Pick a ground or club from the list.";
+                ed_g.focus();
+                return;
+            }
+
+            const updatedGame = {
+                id: current.id,
+                date: ed_d.value,
+                club: typedClub,
+                ground: G[typedClub][1],
+                home: ed_h.value.trim(),
+                away: ed_a.value.trim(),
+                hg: ed_hg.value,
+                ag: ed_ag.value,
+                att: ed_at.value,
+                aatt: ed_aa.value
+            };
+
+            const ok = await Cloud.updateGame(updatedGame, ids);
+            if (!ok) {
+                eerr.textContent = "Could not save changes. Check the status message and try again.";
+                return;
+            }
+
+            closeEdit();
+            render();
+        });
+
+        Cloud.start(state => {
+            me = state.me;
+            people = state.people || [];
+            sharedGames = state.games || [];
+            setCatalog(state.T || Cloud.catalog());
+            syncWhoOptions();
+            render();
+        });
     </script>
 </body>
 

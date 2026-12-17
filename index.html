@@ -78,6 +78,8 @@
                     <summary id="mf-sum">Choose...</summary>
                     <div class="mf-list" id="mf-list"></div>
                 </details>
+                <label><input type="checkbox" id="mf-rem">Remaining grounds only</label>
+                <label><input type="checkbox" id="mf-shared">Shared games only</label>
             </div>
             <div id="map"></div>
             <p class="sub" id="map-note"></p>
@@ -96,51 +98,18 @@
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
     <script>
-        /* ---------- 1. THE DATA ----------
-           Each club is "club name|ground name|town". The code splits each on "|".
-           Club names must be unique across the whole list, and existing ones must never be renamed
-           (visits are linked to grounds by club name in the database). */
-        const T = [
-            ["Premier League", [
-                "Arsenal|Emirates Stadium|London", "Aston Villa|Villa Park|Birmingham", "AFC Bournemouth|Vitality Stadium|Bournemouth", "Brentford|Gtech Community Stadium|London", "Brighton & Hove Albion|American Express Stadium|Brighton", "Chelsea|Stamford Bridge|London", "Coventry City|Coventry Building Society Arena|Coventry", "Crystal Palace|Selhurst Park|London", "Everton|Hill Dickinson Stadium|Liverpool", "Fulham|Craven Cottage|London", "Hull City|MKM Stadium|Hull", "Ipswich Town|Portman Road|Ipswich", "Leeds United|Elland Road|Leeds", "Liverpool|Anfield|Liverpool", "Manchester City|Etihad Stadium|Manchester", "Manchester United|Old Trafford|Manchester", "Newcastle United|St James’ Park|Newcastle", "Nottingham Forest|City Ground|Nottingham", "Sunderland|Stadium of Light|Sunderland", "Tottenham Hotspur|Tottenham Hotspur Stadium|London"]],
-            ["Championship", [
-                "Birmingham City|St Andrew’s @ Knighthead Park|Birmingham", "Blackburn Rovers|Ewood Park|Blackburn", "Bolton Wanderers|Toughsheet Community Stadium|Bolton", "Bristol City|Ashton Gate|Bristol", "Burnley|Turf Moor|Burnley", "Cardiff City|Cardiff City Stadium|Cardiff", "Charlton Athletic|The Valley|London", "Derby County|Pride Park|Derby", "Lincoln City|LNER Stadium|Lincoln", "Middlesbrough|Riverside Stadium|Middlesbrough", "Millwall|The Den|London", "Norwich City|Carrow Road|Norwich", "Portsmouth|Fratton Park|Portsmouth", "Preston North End|Deepdale|Preston", "Queens Park Rangers|Loftus Road|London", "Sheffield United|Bramall Lane|Sheffield", "Southampton|St Mary’s Stadium|Southampton", "Stoke City|bet365 Stadium|Stoke-on-Trent", "Swansea City|Swansea.com Stadium|Swansea", "Watford|Vicarage Road|Watford", "West Bromwich Albion|The Hawthorns|West Bromwich", "West Ham United|London Stadium|London", "Wolverhampton Wanderers|Molineux|Wolverhampton", "Wrexham|Racecourse Ground|Wrexham"]],
-            ["League One", [
-                "AFC Wimbledon|Plough Lane|London", "Barnsley|Oakwell|Barnsley", "Blackpool|Bloomfield Road|Blackpool", "Bradford City|Valley Parade|Bradford", "Bromley|Hayes Lane|Bromley", "Burton Albion|Pirelli Stadium|Burton upon Trent", "Cambridge United|Abbey Stadium|Cambridge", "Doncaster Rovers|Eco-Power Stadium|Doncaster", "Huddersfield Town|John Smith’s Stadium|Huddersfield", "Leicester City|King Power Stadium|Leicester", "Leyton Orient|Brisbane Road|London", "Luton Town|Kenilworth Road|Luton", "Mansfield Town|Field Mill|Mansfield", "MK Dons|Stadium MK|Milton Keynes", "Notts County|Meadow Lane|Nottingham", "Oxford United|Kassam Stadium|Oxford", "Peterborough United|London Road|Peterborough", "Plymouth Argyle|Home Park|Plymouth", "Reading|Madejski Stadium|Reading", "Sheffield Wednesday|Hillsborough|Sheffield", "Stevenage|Lamex Stadium|Stevenage", "Stockport County|Edgeley Park|Stockport", "Wigan Athletic|Brick Community Stadium|Wigan", "Wycombe Wanderers|Adams Park|High Wycombe"]],
-            ["League Two", [
-                "Accrington Stanley|Wham Stadium|Accrington", "Barnet|The Hive|London", "Bristol Rovers|Memorial Stadium|Bristol", "Cheltenham Town|Whaddon Road|Cheltenham", "Chesterfield|SMH Group Stadium|Chesterfield", "Colchester United|Colchester Community Stadium|Colchester", "Crawley Town|Broadfield Stadium|Crawley", "Crewe Alexandra|Mornflake Stadium|Crewe", "Exeter City|St James Park|Exeter", "Fleetwood Town|Highbury Stadium|Fleetwood", "Gillingham|Priestfield Stadium|Gillingham", "Grimsby Town|Blundell Park|Cleethorpes", "Newport County|Rodney Parade|Newport", "Northampton Town|Sixfields|Northampton", "Oldham Athletic|Boundary Park|Oldham", "Port Vale|Vale Park|Stoke-on-Trent", "Rochdale|Spotland|Rochdale", "Rotherham United|New York Stadium|Rotherham", "Salford City|Peninsula Stadium|Salford", "Shrewsbury Town|Croud Meadow|Shrewsbury", "Swindon Town|County Ground|Swindon", "Tranmere Rovers|Prenton Park|Birkenhead", "Walsall|Bescot Stadium|Walsall", "York City|LNER Community Stadium|York"]],
-            ["National League", [
-                "AFC Fylde|Mill Farm Sports Village|Wesham", "Aldershot Town|The Recreation Ground|Aldershot", "Altrincham|Moss Lane|Altrincham", "Barrow|Holker Street|Barrow-in-Furness", "Boreham Wood|Meadow Park|Borehamwood", "Boston United|Boston Community Stadium|Boston", "Carlisle United|Brunton Park|Carlisle", "Eastleigh|Ten Acres|Eastleigh", "FC Halifax Town|The Shay|Halifax", "Forest Green Rovers|The New Lawn|Nailsworth", "Gateshead|Gateshead International Stadium|Gateshead", "Harrogate Town|Wetherby Road|Harrogate", "Hartlepool United|Victoria Park|Hartlepool", "Hornchurch|Hornchurch Stadium|London", "Kidderminster Harriers|Aggborough Stadium|Kidderminster", "Scunthorpe United|Glanford Park|Scunthorpe", "Solihull Moors|Damson Park|Solihull", "Southend United|Roots Hall|Southend-on-Sea", "Sutton United|Gander Green Lane|London", "Tamworth|The Lamb Ground|Tamworth", "Wealdstone|Grosvenor Vale|London", "Woking|Kingfield Stadium|Woking", "Worthing|Woodside Road|Worthing", "Yeovil Town|Huish Park|Yeovil"]],
-            ["National League North", [
-                "AFC Telford United|New Bucks Head|Telford", "Bedford Town|The Eyrie|Bedford", "Brackley Town|St James Park|Brackley", "Buxton|The Silverlands|Buxton", "Chester|Deva Stadium|Chester", "Chorley|Victory Park|Chorley", "Darlington|Blackwell Meadows|Darlington", "Harborough Town|Bowden Park|Market Harborough", "Hebburn Town|The Green Energy Sports Ground|Hebburn", "Hednesford Town|Keys Park|Hednesford", "Hereford|Edgar Street|Hereford", "King’s Lynn Town|The Walks|King’s Lynn", "Macclesfield|Moss Rose|Macclesfield", "Marine|Rossett Park|Crosby", "Merthyr Town|Penydarren Park|Merthyr Tydfil", "Morecambe|Mazuma Mobile Stadium|Morecambe", "Oxford City|Marsh Lane|Oxford", "Radcliffe|Stainton Park|Radcliffe", "Scarborough Athletic|Scarborough Sports Village|Scarborough", "South Shields|Mariners Park|South Shields", "Southport|Haig Avenue|Southport", "Spalding United|Sir Halley Stewart Field|Spalding", "Spennymoor Town|The Brewery Field|Spennymoor", "Worksop Town|Sandy Lane|Worksop"]],
-            ["National League South", [
-                "AFC Totton|Testwood Stadium|Totton", "Billericay Town|New Lodge|Billericay", "Braintree Town|Cressing Road|Braintree", "Chelmsford City|Melbourne Stadium|Chelmsford", "Chesham United|The Meadow|Chesham", "Dagenham & Redbridge|Victoria Road|London", "Dorking Wanderers|Meadowbank Stadium|Dorking", "Dover Athletic|Crabble Athletic Ground|Dover", "Ebbsfleet United|Stonebridge Road|Northfleet", "Farnborough|Cherrywood Road|Farnborough", "Farnham Town|The Memorial Ground|Farnham", "Folkestone Invicta|Cheriton Road|Folkestone", "Hampton & Richmond Borough|Beveree Stadium|London", "Hemel Hempstead Town|Vauxhall Road|Hemel Hempstead", "Horsham|Hop Oast Stadium|Horsham", "Maidenhead United|York Road|Maidenhead", "Maidstone United|Gallagher Stadium|Maidstone", "Salisbury|Raymond McEnhill Stadium|Salisbury", "Slough Town|Arbour Park|Slough", "Tonbridge Angels|Longmead Stadium|Tonbridge", "Torquay United|Plainmoor|Torquay", "Truro City|Truro City Stadium|Truro", "Walton & Hersham|Elmbridge Sports Hub|Walton-on-Thames", "Weston-super-Mare|Woodspring Stadium|Weston-super-Mare"]],
-            ["Scottish Premiership", [
-                "Aberdeen|Pittodrie Stadium|Aberdeen", "Celtic|Celtic Park|Glasgow", "Dundee|Dens Park|Dundee", "Dundee United|Tannadice Park|Dundee", "Falkirk|Falkirk Stadium|Falkirk", "Heart of Midlothian|Tynecastle Park|Edinburgh", "Hibernian|Easter Road|Edinburgh", "Kilmarnock|Rugby Park|Kilmarnock", "Motherwell|Fir Park|Motherwell", "Rangers|Ibrox Stadium|Glasgow", "St Johnstone|McDiarmid Park|Perth", "St Mirren|SMISA Stadium|Paisley"]],
-            ["Scottish Championship", [
-                "Arbroath|Gayfield Park|Arbroath", "Ayr United|Somerset Park|Ayr", "Dunfermline Athletic|East End Park|Dunfermline", "Greenock Morton|Cappielow|Greenock", "Inverness Caledonian Thistle|Caledonian Stadium|Inverness", "Livingston|Almondvale Stadium|Livingston", "Partick Thistle|Firhill Stadium|Glasgow", "Queen’s Park|Lesser Hampden|Glasgow", "Raith Rovers|Stark’s Park|Kirkcaldy", "Stenhousemuir|Ochilview Park|Stenhousemuir"]],
-            ["Scottish League One", [
-                "Airdrieonians|Excelsior Stadium|Airdrie", "Alloa Athletic|Recreation Park|Alloa", "Cove Rangers|Balmoral Stadium|Aberdeen", "East Fife|Bayview Stadium|Methil", "East Kilbride|K-Park Training Academy|East Kilbride", "Hamilton Academical|New Douglas Park|Hamilton", "Montrose|Links Park|Montrose", "Peterhead|Balmoor Stadium|Peterhead", "Queen of the South|Palmerston Park|Dumfries", "Ross County|Global Energy Stadium|Dingwall"]],
-            ["Scottish League Two", [
-                "Annan Athletic|Galabank|Annan", "Clyde|New Douglas Park|Hamilton", "Dumbarton|The Rock|Dumbarton", "Edinburgh City|Meadowbank Stadium|Edinburgh", "Elgin City|Borough Briggs|Elgin", "Forfar Athletic|Station Park|Forfar", "Kelty Hearts|New Central Park|Kelty", "Stirling Albion|Forthbank Stadium|Stirling", "Stranraer|Stair Park|Stranraer", "The Spartans|Ainslie Park|Edinburgh"]]
-        ];
-
-        /* ---------- 2. STATE ----------
-           me = you. people = you plus everyone in your network (from cloud.js).
-           shown = the ids of the people whose columns are on screen.
-           filter = "-1" for all, or the id of the person whose unvisited grounds to list.
-           term = search text.
-           collapsed = names of leagues that are currently collapsed (all start collapsed). */
-        let me = null, people = [], shown = new Set(), term = "";
+        /* ---------- 1 & 2. CATALOGUE & STATE ----------
+           League/club/ground/country data comes from Supabase via cloud.js (state.T / Cloud.catalog()).
+           Club names must remain unique and consistent with database records. */
+        let T = [], engNames = [], total = 0, G = {}, CL = {}, ALL_ROWS = [];
+        let me = null, people = [], sharedGames = [], shown = new Set(), term = "";
         let filter = { mode: "all", id: null };   // mode: "all", "todo" (not yet visited) or "done" (visited)
         const keyOf = f => f.mode === "all" ? "all" : f.mode + ":" + f.id;
         // The 92: only the four English leagues count toward progress. Every league is still listed.
         const ENG = new Set(["Premier League", "Championship", "League One", "League Two"]);
-        const engNames = T.filter(([n]) => ENG.has(n)).flatMap(([, l]) => l.map(r => r.split("|")[0]));
-        const total = engNames.length;   // the 92
 
         const label = p => p.id === me.id ? (me.name || "You") : p.name;
-        let collapsed = new Set(T.map(([name]) => name));
+        let collapsed = new Set();
         // Leagues, clubs, grounds or map (remembered in this browser only).
         let view = loadView();
         function loadView() { try { const v = localStorage.getItem("doing-the-92-view"); return ["league", "club", "ground", "map"].includes(v) ? v : "league" } catch (e) { return "league" } }
@@ -150,6 +119,62 @@
 
         // Makes text safe to put inside HTML.
         function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") }
+
+        // Straight-line distance in miles between two [lat, lng] pairs.
+        function distanceMiles(lat1, lon1, lat2, lon2) {
+            const n1 = Number(lat1), o1 = Number(lon1), n2 = Number(lat2), o2 = Number(lon2);
+            if ([n1, o1, n2, o2].some(v => !Number.isFinite(v))) return null;
+            const R = 3958.8;
+            const toRad = d => (d * Math.PI) / 180;
+            const dLat = toRad(n2 - n1);
+            const dLon = toRad(o2 - o1);
+            const a =
+                Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(n1)) * Math.cos(toRad(n2)) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function milesFromHomeForClub(clubName) {
+            if (!me || typeof Cloud === "undefined" || typeof Cloud.groundOf !== "function" || typeof Cloud.coords !== "function") {
+                return null;
+            }
+            const gid = Cloud.groundOf(clubName);
+            const pos = gid && Cloud.coords(gid);
+            if (!Array.isArray(pos) || pos.length < 2) return null;
+            return distanceMiles(me.home_lat, me.home_lng, pos[0], pos[1]);
+        }
+
+        // Builds T-derived lookups and datalist options once Supabase data is loaded.
+        function setCatalog(list) {
+            T = Array.isArray(list) ? list : [];
+            engNames = T.filter(([n]) => ENG.has(n)).flatMap(([, l]) => l.map(r => r.split("|")[0]));
+            total = engNames.length;
+            collapsed = new Set(T.map(([name]) => name));
+
+            // G: G["Bristol Rovers"] gives ["Bristol Rovers", "Memorial Stadium", "Bristol", "England"].
+            G = {};
+            T.forEach(([, l]) => l.forEach(r => { const x = r.split("|"); G[x[0]] = x }));
+
+            // Fill the ground suggestions. CL turns whatever was typed (ground, club, or "Ground (Club)") into the club name.
+            // (Named CL so it doesn't clash with Leaflet's global L.)
+            const cl = {};
+            document.getElementById("gdl").innerHTML = Object.values(G)
+                .sort((a, b) => a[1].localeCompare(b[1]))
+                .map(r => {
+                    const v = r[1] + " (" + r[0] + ")";
+                    cl[v.toLowerCase()] = r[0];
+                    cl[r[1].toLowerCase()] = cl[r[1].toLowerCase()] || r[0];
+                    cl[r[0].toLowerCase()] = r[0];
+                    return `<option value="${esc(v)}"></option>`;
+                }).join("");
+            CL = cl;
+
+            // One entry per ground-club pair, with country read straight from Supabase.
+            ALL_ROWS = T.flatMap(([league, list]) => list.map(r => {
+                const [clubName, ground, town, country] = r.split("|");
+                return { league, club: clubName, ground, town, country: country || "England" };
+            }));
+        }
 
         /* ---------- 3. DRAWING THE PAGE ---------- */
         function render() {
@@ -195,12 +220,30 @@
                 const got = rows.filter(r => p.set.has(r[0])).length;
                 return `<span>${esc(label(p))}<br>${got}/${rows.length}<i class="mb"><i style="width:${got / rows.length * 100}%"></i></i></span>`;
             }).join("");
-            // One row with its tick boxes. Clubs list the club first; leagues and grounds list the ground first.
+            // Progress summary inside a collapsible league section: ticked vs remaining grounds for the active filter/person.
+            const focusPerson = fp || vis.find(p => p.id === me.id) || vis[0];
+            const leagueProgressHtml = rows => {
+                if (!focusPerson) return "";
+                const doneRows = rows.filter(r => focusPerson.set.has(r[0]));
+                const remRows = rows.filter(r => !focusPerson.set.has(r[0]));
+                const doneN = doneRows.length;
+                const remN = remRows.length;
+                const pct = rows.length ? Math.round(doneN / rows.length * 100) : 0;
+                const remText = remN
+                    ? `Remaining: ${remRows.map(r => `${r[1]} (${r[0]})`).join(", ")}`
+                    : "All grounds in this league ticked.";
+                return `<div class="lh-prog"><div class="lh-prog-top"><span>${esc(label(focusPerson))}: ${doneN}/${rows.length} ticked · ${remN} remaining</span><span>${pct}%</span></div><div class="lh-prog-bar"><i style="width:${pct}%"></i></div><div class="lh-prog-rem">${esc(remText)}</div></div>`;
+            };
+            // One row with its tick boxes and a subtle quick-log "+" button. Clubs list the club first; leagues and grounds list the ground first.
             const rowHtml = r => {
                 const c = esc(r[0]);
+                const gName = esc(r[1]);
+                const miles = milesFromHomeForClub(r[0]);
+                const distSuffix = miles != null ? ` · ${miles.toFixed(1)} mi` : "";
                 const box = p => `<label><input type="checkbox" data-p="${p.id}" data-c="${c}" aria-label="${esc(label(p))} visited ${c}"${p.set.has(r[0]) ? " checked" : ""}${p.canEdit ? "" : " disabled"}></label>`;
                 const [main, sub] = view === "club" ? [r[0], r[1]] : [r[1], r[0]];
-                return `<div class="r"><div><span class="t">${esc(main)}</span><span class="g">${esc(sub)}, ${esc(r[2])}</span></div>${vis.map(box).join("")}</div>`;
+                const quickBtn = `<button type="button" class="qlog-btn" data-qclub="${c}" data-qground="${gName}" title="Log game at ${gName} (${c})" aria-label="Log game at ${gName} (${c})">+</button>`;
+                return `<div class="r"><div><span class="t">${esc(main)}</span><span class="g">${esc(sub)}, ${esc(r[2])}${esc(distSuffix)}</span></div>${vis.map(box).join("")}${quickBtn}</div>`;
             };
 
             let html = "";
@@ -213,7 +256,7 @@
                     // Searching or using a "To visit" filter opens the leagues so the results are visible.
                     const open = !!term || filter.mode !== "all" || !collapsed.has(name);
                     const slug = name.toLowerCase().replace(/\s+/g, "-");
-                    html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><img class="lg" src="logos/${slug}.png" alt="" onerror="this.remove()"><span class="ch">▾</span> ${name}</button></h2>${headCounts(rows)}</div>` + (open ? shownRows.map(rowHtml).join("") : "");
+                    html += `<div class="hd"><h2><button type="button" class="tg" data-l="${esc(name)}" aria-expanded="${open}"><img class="lg" src="logos/${slug}.png" alt="" onerror="this.remove()"><span class="ch">▾</span> ${name}</button></h2>${headCounts(rows)}</div>` + (open ? leagueProgressHtml(rows) + shownRows.map(rowHtml).join("") : "");
                 });
             } else if (view !== "map") {
                 // Clubs or grounds: one flat A to Z list across every league.
@@ -248,8 +291,27 @@
             render();
         });
 
-        // Clicking a league heading collapses or expands it.
+        // Clicking a league heading collapses or expands it; clicking "+" opens Games log with ground pre-filled.
         document.getElementById("out").addEventListener("click", e => {
+            const qBtn = e.target.closest("button.qlog-btn");
+            if (qBtn) {
+                const c = qBtn.dataset.qclub || "";
+                const gName = qBtn.dataset.qground || (c && G[c] ? G[c][1] : "");
+                const detailsEl = document.querySelector("details.log");
+                if (detailsEl) detailsEl.open = true;
+                if (gName && c) {
+                    gg.value = `${gName} (${c})`;
+                } else if (c) {
+                    gg.value = c;
+                }
+                if (c) gh.value = c;
+                gerr.textContent = "";
+                gok.textContent = "";
+                if (detailsEl) detailsEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                gg.focus();
+                return;
+            }
+
             const b = e.target.closest(".tg"); if (!b) return;
             const l = b.dataset.l;
             collapsed.has(l) ? collapsed.delete(l) : collapsed.add(l);
@@ -278,16 +340,7 @@
         });
 
         /* ---------- 5. THE GAMES LOG ---------- */
-        // G: G["Bristol Rovers"] gives ["Bristol Rovers", "Memorial Stadium", "Bristol"].
-        const G = {}; T.forEach(([, l]) => l.forEach(r => { const x = r.split("|"); G[x[0]] = x }));
-
         const gf = document.getElementById("gf"), gg = document.getElementById("gg"), gd = document.getElementById("gd"), gh = document.getElementById("gh"), ga = document.getElementById("ga"), ghg = document.getElementById("ghg"), gag = document.getElementById("gag"), gat = document.getElementById("gat"), gaa = document.getElementById("gaa"), gerr = document.getElementById("gerr"), gok = document.getElementById("gok"), who2 = document.getElementById("who2");
-
-        // Fill the ground suggestions. CL turns whatever was typed (ground, club, or "Ground (Club)") into the club name.
-        // (Named CL so it doesn't clash with Leaflet's global L.)
-        const CL = {};
-        document.getElementById("gdl").innerHTML = Object.values(G).sort((a, b) => a[1].localeCompare(b[1])).map(r => { const v = r[1] + " (" + r[0] + ")"; CL[v.toLowerCase()] = r[0]; CL[r[1].toLowerCase()] = CL[r[1].toLowerCase()] || r[0]; CL[r[0].toLowerCase()] = r[0]; return `<option value="${esc(v)}"></option>` }).join("");
-
         const club = () => CL[gg.value.trim().toLowerCase()] || "";
 
         gd.value = new Date().toISOString().slice(0, 10);   // default the date to today
@@ -300,8 +353,14 @@
             who2.innerHTML = "<span>Who went</span>" + people.filter(p => p.canEdit).map(p => `<label><input type="checkbox" value="${p.id}"${(first ? p.id === me.id : prev.has(p.id)) ? " checked" : ""}>${esc(label(p))}</label>`).join("");
         }
 
-        // Counts each game once, even though it is stored in every attendee's own log.
-        function renderLog() { document.getElementById("gc").textContent = "(" + new Set(people.flatMap(p => p.games.map(g => g.id))).size + ")" }
+        // Counts unique shared games across the loaded state.
+        function renderLog() {
+            const ids = new Set([
+                ...(sharedGames || []).map(g => g.id),
+                ...people.flatMap(p => (p.games || []).map(g => g.id))
+            ]);
+            document.getElementById("gc").textContent = "(" + ids.size + ")";
+        }
 
         gf.addEventListener("submit", async e => {
             e.preventDefault();
@@ -310,23 +369,25 @@
             const c = club(); if (!c) { gerr.textContent = "Pick a ground from the list."; return }
             gerr.textContent = ""; gok.textContent = "";
 
-            const game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: gd.value, club: c, ground: G[c][1], home: gh.value.trim(), away: ga.value.trim(), hg: ghg.value, ag: gag.value, att: gat.value, aatt: gaa.value, names: ids.map(id => label(people.find(p => p.id === id))) };
+            const game = {
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                date: gd.value,
+                club: c,
+                ground: G[c][1],
+                home: gh.value.trim(),
+                away: ga.value.trim(),
+                hg: ghg.value,
+                ag: gag.value,
+                att: gat.value,
+                aatt: gaa.value
+            };
 
-            // Each attendee gets a visit to the ground, and the game saved into their own record.
-            const gid = Cloud.groundOf(c);
-            const results = await Promise.all(ids.map(async id => {
-                if (!(await Cloud.visit(id, gid, true))) return false;
-                return Cloud.mutate(id, row => ({
-                    ticks: row.ticks,
-                    games: row.games.some(x => x.id === game.id) ? row.games : [...row.games, game]
-                }));
-            }));
-
-            if (results.every(Boolean)) {
+            const saved = await Cloud.addGame(game, ids);
+            if (saved) {
                 gg.value = ""; gh.value = ""; ga.value = ghg.value = gag.value = gat.value = gaa.value = "";
                 gok.textContent = "Game added."; who2.innerHTML = ""; buildWho();
             } else {
-                gerr.textContent = "Some people's logs did not save. Check the status at the top, then try again.";
+                gerr.textContent = "Game could not be saved. Check the status message, then try again.";
             }
             render();
         });
@@ -356,21 +417,55 @@
         }
 
         /* ----- Filtering ----- */
-        // Country is not in the data, so it is worked out here: Scottish leagues are Scotland,
-        // these clubs are Wales, and everything else is England.
-        const WALES = ["Cardiff City", "Swansea City", "Wrexham", "Newport County", "Merthyr Town"];
-        const countryOf = (league, club) => WALES.includes(club) ? "Wales" : league.startsWith("Scottish") ? "Scotland" : "England";
-
-        // One entry per ground-club pair, with everything a filter might need.
-        const ALL_ROWS = T.flatMap(([league, list]) => list.map(r => {
-            const [club, ground, town] = r.split("|");
-            return { league, club, ground, town, country: countryOf(league, club) };
-        }));
-
         // type is one of all, league, club, country, ground. values is the set of ticked options.
-        const mapFilter = { type: "all", values: new Set() };
+        const mapFilter = { type: "all", values: new Set(), remainingOnly: false, sharedOnly: false };
         const TYPE_LABELS = { league: "leagues", club: "clubs", country: "countries", ground: "grounds" };
         let visNow = [], needFit = true;
+
+        function collectLoggedGames() {
+            const byId = new Map();
+            const source = (sharedGames && sharedGames.length)
+                ? sharedGames
+                : people.flatMap(p => p.games || []);
+
+            source.forEach((g, idx) => {
+                if (!g) return;
+                const key = g.id || `${g.date || ""}|${g.club || ""}|${g.ground || ""}|${g.home || ""}|${g.away || ""}|${idx}`;
+                if (!byId.has(key)) byId.set(key, g);
+            });
+
+            return [...byId.values()].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        }
+
+        function latestGameForSpot(spot, games) {
+            const groundNorm = String(spot.ground || "").trim().toLowerCase();
+            const clubNorms = new Set((spot.clubs || []).map(c => String(c || "").trim().toLowerCase()));
+
+            const matches = games.filter(g => {
+                const gGround = String(g.ground || "").trim().toLowerCase();
+                const gClub = String(g.club || "").trim().toLowerCase();
+                const gMappedGid = g.club && typeof Cloud !== "undefined" && typeof Cloud.groundOf === "function"
+                    ? Cloud.groundOf(g.club)
+                    : null;
+                return (spot.gid && gMappedGid && gMappedGid === spot.gid)
+                    || (groundNorm && gGround === groundNorm)
+                    || (gClub && clubNorms.has(gClub));
+            });
+
+            if (!matches.length) return null;
+            return matches.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0];
+        }
+
+        function formatRecentMatchHtml(game) {
+            if (!game) return "";
+            const dateStr = game.date ? esc(game.date) : "Recent match";
+            const teams = (game.home || game.away)
+                ? `${esc(game.home || "?")} v ${esc(game.away || "?")}`
+                : esc(game.match || game.club || "Logged match");
+            const hasScore = game.hg !== "" && game.hg != null && game.ag !== "" && game.ag != null;
+            const scoreStr = hasScore ? ` (${esc(game.hg)}–${esc(game.ag)})` : "";
+            return `<br><small>Last game: ${dateStr} · ${teams}${scoreStr}</small>`;
+        }
 
         // Does a ground-club row pass the current filter? It passes if its value is one of the ticked ones.
         function matchesFilter(r) {
@@ -421,6 +516,16 @@
             applyFilter();
         });
 
+        document.getElementById("mf-rem").addEventListener("change", e => {
+            mapFilter.remainingOnly = e.target.checked;
+            applyFilter();
+        });
+
+        document.getElementById("mf-shared").addEventListener("change", e => {
+            mapFilter.sharedOnly = e.target.checked;
+            applyFilter();
+        });
+
         // One listener on the list catches every tick box and both buttons, even after the list is rebuilt.
         const mfList = document.getElementById("mf-list");
         mfList.addEventListener("change", e => {
@@ -450,6 +555,8 @@
             await ensureOutline();
             if (token !== mapToken) return;
 
+            const loggedGames = collectLoggedGames();
+
             // One spot per ground that passes the filter, with its clubs and the shown people who have visited it.
             const spots = new Map();
             ALL_ROWS.filter(matchesFilter).forEach(r => {
@@ -457,10 +564,22 @@
                 if (!gid) return;
                 if (!spots.has(gid)) spots.set(gid, { gid, ground: r.ground, town: r.town, clubs: [], visitors: [] });
                 const s = spots.get(gid);
-                s.clubs.push(r.club);
+                if (!s.clubs.includes(r.club)) s.clubs.push(r.club);
                 vis.forEach(p => { if (p.visited.has(gid) && !s.visitors.includes(p)) s.visitors.push(p) });
             });
-            const list = [...spots.values()];
+
+            let list = [...spots.values()].map(s => ({
+                ...s,
+                recentGame: latestGameForSpot(s, loggedGames)
+            }));
+
+            if (mapFilter.remainingOnly) {
+                list = list.filter(s => s.visitors.length === 0);
+            }
+            if (mapFilter.sharedOnly) {
+                list = list.filter(s => !!s.recentGame);
+            }
+
             markers.clearLayers();
 
             let noCoords = 0;
@@ -470,8 +589,11 @@
                 const iVisited = s.visitors.some(p => p.id === me.id);
                 const kind = iVisited ? "me" : s.visitors.length ? "other" : "none";
                 const seen = s.visitors.length ? "Visited by: " + s.visitors.map(label).join(", ") : "Not visited yet";
+                const matchHtml = formatRecentMatchHtml(s.recentGame);
+                const miles = me ? distanceMiles(me.home_lat, me.home_lng, pos[0], pos[1]) : null;
+                const distHtml = miles != null ? `<br><small>From home: ${miles.toFixed(1)} mi</small>` : "";
                 L.marker(pos, { icon: pinIcon(kind), zIndexOffset: kind === "me" ? 200 : kind === "other" ? 100 : 0 })
-                    .bindPopup(`<b>${esc(s.ground)}</b><br>${esc(s.clubs.join(" / "))}<br>${esc(s.town)}<br>${esc(seen)}`)
+                    .bindPopup(`<b>${esc(s.ground)}</b><br>${esc(s.clubs.join(" / "))}<br>${esc(s.town)}<br>${esc(seen)}${matchHtml}${distHtml}`)
                     .addTo(markers);
             }
             if (token !== mapToken) return;
@@ -483,7 +605,13 @@
             }
 
             const visitedN = list.filter(s => s.visitors.length && Cloud.coords(s.gid)).length;
+            const activeFlags = [
+                mapFilter.remainingOnly ? "remaining only" : "",
+                mapFilter.sharedOnly ? "logged games only" : ""
+            ].filter(Boolean);
+            const flagNote = activeFlags.length ? " [" + activeFlags.join(", ") + "]" : "";
             document.getElementById("map-note").textContent = visitedN + " of " + list.length + " grounds visited by the people shown"
+                + flagNote
                 + (noCoords ? " (" + noCoords + " have no coordinates yet)" : "") + ".";
         }
 
@@ -491,7 +619,8 @@
            Cloud.start shows the login (if needed), loads your data and your network,
            and calls this function with it. It also runs again when you return to the tab. */
         Cloud.start(state => {
-            me = state.me; people = state.people;
+            me = state.me; people = state.people; sharedGames = state.games || [];
+            setCatalog(state.T || Cloud.catalog());
             const saved = new Set(loadShown());
             shown = new Set([me.id, ...people.filter(p => saved.has(p.id)).map(p => p.id)]);
             buildWho(); render();

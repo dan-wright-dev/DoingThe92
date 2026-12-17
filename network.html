@@ -1,68 +1,104 @@
 <!doctype html>
+<!-- Tells the browser to use modern HTML5 standards. -->
 <html lang="en-GB">
+<!-- Root element of the page; "en-GB" sets the language to British English. -->
 
 <head>
+    <!-- Behind-the-scenes page setup (not visible on the page itself). -->
     <meta charset="utf-8">
+    <!-- UTF-8 supports symbols, accents, and special characters cleanly. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Ensures proper scaling on mobile devices and notches/safe areas. -->
     <title>Network | Doing the 92</title>
+    <!-- Text shown in the browser tab. -->
+
+    <!-- Loads Google Fonts ("Barlow Condensed" and "Barlow") for typography. -->
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
         rel="stylesheet">
+
+    <!-- External stylesheets for shared app styling and Cloud login/menu/toast UI. -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cloud.css">
 </head>
 
 <body>
+    <!-- Visible content of the page. -->
     <main>
+        <!-- Link back to the main tracker page. -->
         <a class="back" href="index.html">Back to the 92</a>
         <h1>Network</h1>
+
+        <!-- Populated by JavaScript with your display name, @handle, and instructions. -->
         <p class="sub" id="me"></p>
 
+        <!-- Section 1: Search for another user by handle. -->
         <h2>Find someone</h2>
         <form class="nf" id="nf">
+            <!-- autocapitalize="none" prevents mobile keyboards from auto-capitalising handles. -->
+            <!-- autocomplete="off" turns off browser form autofill suggestions. -->
+            <!-- aria-label gives screen readers a clear label since there is no visible <label> text. -->
             <input id="nh" placeholder="Their handle" autocapitalize="none" autocomplete="off" aria-label="Handle" required>
+            <!-- type="submit" submits form #nf when clicked or when pressing Enter. -->
             <button type="submit">Search</button>
         </form>
+        <!-- Search status or search result (including the "Ask to see their grounds" button). -->
         <p class="sub" id="found"></p>
 
+        <!-- Section 2: Pending requests from others asking to view your grounds. -->
         <h2>Requests to see your grounds</h2>
+        <!-- <ul> is an unordered list; JavaScript fills it with <li> items. -->
         <ul class="nl" id="incoming"></ul>
 
+        <!-- Section 3: People you follow or have sent a pending request to. -->
         <h2>People you can see</h2>
         <ul class="nl" id="following"></ul>
 
+        <!-- Section 4: People you have accepted who can view (and optionally edit) your grounds. -->
         <h2>People who can see you</h2>
         <ul class="nl" id="sharing"></ul>
 
     </main>
 
+    <!-- Load Supabase SDK first, then cloud.js (which defines window.Cloud), then this page's script. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
     <script src="cloud.js"></script>
+
+    <!-- Inline JavaScript for rendering network lists, searching handles, and updating permissions. -->
     <script>
+        // Holds the latest `state` object returned by Cloud.start / Cloud.net operations.
         let st = null;
 
-        // Makes text safe to put inside HTML.
+        // Escapes &, <, and " so user names/handles inserted into HTML strings won't break tags or inject HTML.
         function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") }
+
+        // Formats a person object { name, handle } as HTML: "Name @handle".
         const who = p => `<span><b>${esc(p.name)}</b> <span class="h">@${esc(p.handle)}</span></span>`;
+
+        // Helper for rendering a single placeholder list item when a list has no entries.
         const empty = t => `<li class="h">${t}</li>`;
 
         /* ---------- DRAW THE LISTS ---------- */
+        // Rebuilds the three lists (#incoming, #following, #sharing) from the latest `st.net` data.
         function render() {
-            if (!st) return;
+            if (!st) return;   // wait until data has finished loading
             const net = st.net;
+
+            // Shows who you are signed in as and reminds you how friends find you.
             document.getElementById("me").textContent = "You are " + st.me.name + " (@" + st.me.handle + "). Friends search for your handle to ask to see your grounds.";
 
-            // Requests waiting for you to accept.
+            // 1. Incoming requests: choose view-only, accept with edit permission, or decline/remove.
             document.getElementById("incoming").innerHTML = net.incoming.map(c =>
                 `<li>${who(c.person)}<span><button data-act="accept" data-id="${c.id}">Accept (view only)</button> <button data-act="accept-edit" data-id="${c.id}">Accept and let them edit</button> <button data-act="remove" data-id="${c.id}">Decline</button></span></li>`
             ).join("") || empty("No requests waiting.");
 
-            // People you have asked, or whose grounds you can see.
+            // 2. Following & outgoing: combine accepted people you can see with pending requests you sent.
+            // Note: because .map(...) returns an array, .join("") turns it into one HTML string before using ||.
             document.getElementById("following").innerHTML =
                 net.following.map(c => `<li>${who(c.person)}<span class="h">${c.canEdit ? "You can edit" : "View only"} <button data-act="remove" data-id="${c.id}">Stop following</button></span></li>`).join("") +
                 net.outgoing.map(c => `<li>${who(c.person)}<span class="h">Waiting for them to accept <button data-act="remove" data-id="${c.id}">Cancel</button></span></li>`).join("")
                 || empty("You are not following anyone yet.");
 
-            // People you have accepted: you choose whether they can edit.
+            // 3. Sharing: people who can view your grounds, with a checkbox to toggle edit permission.
             document.getElementById("sharing").innerHTML = net.sharing.map(c =>
                 `<li>${who(c.person)}<span><label><input type="checkbox" data-edit="${c.id}"${c.canEdit ? " checked" : ""}> Can edit my grounds</label> <button data-act="remove" data-id="${c.id}">Remove</button></span></li>`
             ).join("") || empty("No one can see your grounds yet.");
@@ -70,35 +106,60 @@
 
         /* ---------- SEARCH FOR A HANDLE ---------- */
         const found = document.getElementById("found");
+
+        // Runs when the "Find someone" form is submitted.
         document.getElementById("nf").addEventListener("submit", async e => {
-            e.preventDefault();
+            e.preventDefault();   // prevent normal form submission/page reload
             found.textContent = "Searching...";
+
+            // Look up the typed handle in Supabase via Cloud.net.find().
             const p = await Cloud.net.find(document.getElementById("nh").value);
-            if (!p) { found.textContent = "No one has that handle. Check the spelling with them."; return }
-            if (p.id === st.me.id) { found.textContent = "That's you."; return }
+            if (!p) {
+                found.textContent = "No one has that handle. Check the spelling with them.";
+                return;
+            }
+            if (p.id === st.me.id) {
+                found.textContent = "That's you.";
+                return;
+            }
+
+            // Avoid showing a duplicate "Ask" button if already connected or pending.
             const n = st.net;
-            if (n.following.some(c => c.person.id === p.id) || n.outgoing.some(c => c.person.id === p.id)) { found.textContent = "You are already following, or have already asked, " + p.name + "."; return }
+            if (n.following.some(c => c.person.id === p.id) || n.outgoing.some(c => c.person.id === p.id)) {
+                found.textContent = "You are already following, or have already asked, " + p.name + ".";
+                return;
+            }
+
+            // Render a button with data-act="request" and data-id set to the found user's id.
             found.innerHTML = `${who(p)} <button data-act="request" data-id="${p.id}">Ask to see their grounds</button>`;
         });
 
         /* ---------- BUTTONS ---------- */
-        // One listener catches every button on the page (the lists are rebuilt each time).
+        // Event delegation: one click listener on <main> handles action buttons inside #found
+        // and the three lists, even after render() replaces their HTML.
         document.querySelector("main").addEventListener("click", async e => {
-            const b = e.target.closest("button[data-act]"); if (!b) return;
+            const b = e.target.closest("button[data-act]");
+            if (!b) return;
+
             const id = b.dataset.id, a = b.dataset.act;
-            b.disabled = true;
-            if (a === "request") { if (await Cloud.net.request(id)) found.textContent = "Request sent." }
+            b.disabled = true;   // temporarily disable the button while the request runs
+
+            if (a === "request") {
+                if (await Cloud.net.request(id)) found.textContent = "Request sent.";
+            }
             else if (a === "accept") await Cloud.net.accept(id, false);
             else if (a === "accept-edit") await Cloud.net.accept(id, true);
             else if (a === "remove") await Cloud.net.remove(id);
-            b.disabled = false;
+
+            b.disabled = false;  // re-enable the button once finished
         });
 
-        // The "Can edit my grounds" tick boxes.
+        // Listens for changes on the "Can edit my grounds" checkboxes inside #sharing.
         document.getElementById("sharing").addEventListener("change", e => {
             if (e.target.dataset.edit) Cloud.net.setEdit(e.target.dataset.edit, e.target.checked);
         });
 
+        // Starts the Cloud session and calls our callback whenever initial data or refreshes arrive.
         Cloud.start(state => { st = state; render() });
     </script>
 </body>

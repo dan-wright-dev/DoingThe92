@@ -1,47 +1,77 @@
-/* cloud.css - styles for the login screen and the status bar. Uses the colour variables from style.css. */
+/* cloud.css - shared cloud UI, logged games, and league progress styles.
+   Uses colour variables from style.css with safe fallbacks. */
 
-/* The login screen: covers the whole page and centres its box. */
+/* ---------- Auth / Profile / Password Overlays ---------- */
 .lock {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: var(--bg);
+  background: var(--bg, #12151c);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
 }
+
 .lock form {
   width: 100%;
   max-width: 340px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--card, #181c26);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: 6px;
   padding: 20px;
   display: grid;
   gap: 12px;
 }
+
 .lock h2 {
   margin: 0;
 }
+
 .lock label {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 14px;
-  color: var(--mute);
+  color: var(--mute, #9aa4b2);
 }
+
 .lock input {
   padding: 9px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: 6px;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--bg, #12151c);
+  color: var(--ink, #f3f4f6);
   font: inherit;
 }
 
-/* The small bar at the top: save status on the left, buttons on the right. */
-/* The account row at the bottom of the page: Network, Change password, Sign out. */
+.lock button,
+.cbar button {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--acc, #22c55e);
+  color: var(--bg, #12151c);
+  font: 500 14px Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.cbar button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.cbar button[hidden] {
+  display: none;
+}
+
+.lock button.ghost {
+  background: var(--card, #181c26);
+  color: var(--ink, #f3f4f6);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+}
+
+/* ---------- Account Bar & Toast ---------- */
 .cbar {
   display: flex;
   flex-wrap: wrap;
@@ -49,13 +79,12 @@
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  color: var(--mute);
+  color: var(--mute, #9aa4b2);
   margin-top: 28px;
   padding-top: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.14));
 }
 
-/* The temporary status pop-up at the bottom of the screen. It fades in when the .show class is added. */
 .ctoast {
   position: fixed;
   left: 50%;
@@ -67,15 +96,11 @@
   max-width: calc(100% - 32px);
   padding: 10px 16px;
   border-radius: 6px;
-  background: var(--ink);
-  color: var(--bg);
-  font:
-    500 14px Barlow,
-    sans-serif;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  transition:
-    opacity 0.25s,
-    transform 0.25s;
+  background: var(--ink, #f3f4f6);
+  color: var(--bg, #12151c);
+  font: 500 14px Barlow, sans-serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .ctoast.show {
@@ -88,46 +113,24 @@
   color: #fff;
 }
 
-/* Buttons in both places. */
-.lock button,
-.cbar button {
-  padding: 9px 16px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--acc);
-  color: var(--bg);
-  font:
-    500 14px Barlow,
-    sans-serif;
-  cursor: pointer;
-}
-.cbar button {
-  padding: 6px 10px;
-  font-size: 13px;
-}
-.cbar button[hidden] {
-  display: none;
-}
-
-/* The Network link in the status bar. */
-/* The menu button, fixed to the top right so it stays visible while scrolling. */
-/* The title row: title on the left, menu button on the right, both centred vertically. */
+/* ---------- Title Row & Menu ---------- */
 .ttl {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
+
 .ttl h1 {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-/* The menu sits in the title row, so it no longer needs fixed positioning. */
 .cmenu {
   position: relative;
   flex: none;
 }
+
 .cham {
   position: relative;
   width: 44px;
@@ -138,20 +141,20 @@
   align-items: center;
   gap: 5px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: 6px;
-  background: var(--card);
+  background: var(--card, #181c26);
   cursor: pointer;
 }
+
 .cham span {
   display: block;
   width: 20px;
   height: 2px;
-  background: var(--ink);
+  background: var(--ink, #f3f4f6);
   border-radius: 1px;
 }
 
-/* Small amber dot when friends are waiting for an answer. */
 .cham.has-dot::after {
   content: "";
   position: absolute;
@@ -160,22 +163,22 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--onl);
+  background: var(--onl, #22c55e);
 }
 
-/* The drop-down panel under the button. */
 .cpanel {
   position: absolute;
   top: 52px;
   right: 0;
   min-width: 200px;
   display: grid;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--card, #181c26);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   overflow: hidden;
 }
+
 .cpanel[hidden] {
   display: none;
 }
@@ -184,25 +187,278 @@
 .cpanel button {
   padding: 12px 16px;
   border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  color: var(--ink);
-  font:
-    500 15px Barlow,
-    sans-serif;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  background: transparent;
+  color: var(--ink, #f3f4f6);
+  font: 500 15px Barlow, sans-serif;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
+
+.cpanel a:hover,
+.cpanel button:hover {
+  background: color-mix(in srgb, var(--ink, #f3f4f6) 6%, transparent);
+}
+
 .cpanel a:first-child,
 .cpanel button:first-child {
   border-top: 0;
 }
+
 .cpanel #cout {
   color: #d64545;
 }
-.lock button.ghost {
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--line);
+
+/* ---------- Logged Games (games.html) ---------- */
+.gh-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.gh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.gh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink, #f3f4f6);
+  background: var(--card, #181c26);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+}
+
+.gh-filters {
+  display: grid;
+  grid-template-columns: minmax(170px, 220px) minmax(200px, 1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.1rem;
+  border-radius: 10px;
+  background: var(--card, #181c26);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+}
+
+.gh-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--mute, #9aa4b2);
+}
+
+.gh-filters select,
+.gh-filters input[type="search"] {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  background: var(--bg, #12151c);
+  color: var(--ink, #f3f4f6);
+  font: inherit;
+}
+
+.gh-reset {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  background: var(--bg, #12151c);
+  color: var(--ink, #f3f4f6);
+  font: 500 0.88rem Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.gh-reset:hover {
+  background: color-mix(in srgb, var(--ink, #f3f4f6) 6%, var(--bg, #12151c));
+}
+
+.tw {
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  background: var(--card, #181c26);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tw table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tw th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute, #9aa4b2);
+  padding: 0.72rem 0.85rem;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tw th.n,
+.tw td.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw td {
+  padding: 0.72rem 0.85rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 65%, transparent);
+  vertical-align: middle;
+  color: var(--ink, #f3f4f6);
+}
+
+.tw tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tw tbody tr:hover {
+  background: color-mix(in srgb, var(--ink, #f3f4f6) 4%, transparent);
+}
+
+.gh-match-main {
+  font-weight: 500;
+}
+
+.gh-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mute, #9aa4b2);
+}
+
+.gh-who-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.gh-tag {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--ink, #f3f4f6);
+  background: color-mix(in srgb, var(--ink, #f3f4f6) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 70%, transparent);
+}
+
+.gh-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.gh-actions button {
+  padding: 0.34rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  background: var(--bg, #12151c);
+  color: var(--ink, #f3f4f6);
+  font: 500 0.82rem Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.gh-actions button:hover {
+  background: color-mix(in srgb, var(--ink, #f3f4f6) 7%, var(--bg, #12151c));
+}
+
+.gh-actions button[data-del] {
+  border-color: rgba(214, 69, 69, 0.55);
+  color: #f87171;
+}
+
+.gh-actions button[data-del]:hover {
+  background: rgba(214, 69, 69, 0.14);
+}
+
+dialog#ed {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.18));
+  border-radius: 12px;
+  padding: 1.25rem;
+  max-width: min(540px, calc(100vw - 2rem));
+  width: 100%;
+  background: var(--card, #181c26);
+  color: var(--ink, #f3f4f6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+dialog#ed::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(2px);
+}
+
+/* ---------- Collapsible League Progress (index.html) ---------- */
+.lh-prog {
+  margin: 0.45rem 0 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: var(--card, #181c26);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  font-size: 0.82rem;
+}
+
+.lh-prog-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #f3f4f6);
+}
+
+.lh-prog-bar {
+  height: 6px;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  overflow: hidden;
+}
+
+.lh-prog-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: width 0.25s ease;
+}
+
+.lh-prog-rem {
+  margin-top: 0.4rem;
+  color: var(--mute, #9aa4b2);
+  line-height: 1.35;
+}
+
+/* ---------- Focus & Responsive ---------- */
+:is(.lock button, .cbar button, .cham, .cpanel a, .cpanel button, .gh-filters select, .gh-filters input, .gh-reset, .gh-actions button):focus-visible {
+  outline: 2px solid var(--acc, #22c55e);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .gh-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .gh-reset {
+    width: 100%;
+  }
 }

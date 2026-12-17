@@ -1,12 +1,15 @@
-/* cloud.js - login, profiles, your network, visits to grounds, and saving with Supabase.
+/* cloud.js - login, profiles, your network, visits to grounds, shared games, and saving with Supabase.
    Every page uses it. It exposes one object, Cloud:
-     Cloud.start(fn)              shows the login if needed, loads everything, calls fn(state)
-                                  (and calls it again whenever the data is reloaded)
+     Cloud.start(fn)                 shows the login if needed, loads everything, calls fn(state)
+                                     (and calls it again whenever the data is reloaded)
      Cloud.visit(id, groundId, add)  records (or removes) a visit to a ground for one person
-     Cloud.groundOf(teamName)     returns the ground id for a team name (or undefined)
-     Cloud.coords(groundId)       returns [lat, lng] for a ground (or undefined if not yet filled in)
-     Cloud.mutate(id, change)     changes ONE person's games (ticks are derived from visits now)
-     Cloud.net                    find / request / accept / setEdit / remove (used by network.html)
+     Cloud.groundOf(teamName)        returns the ground id for a team name (or undefined)
+     Cloud.coords(groundId)          returns [lat, lng] for a ground (or undefined if not yet filled in)
+     Cloud.catalog()                 returns the [league, ["Club|Ground|Town|Country", ...]] list from Supabase
+     Cloud.addGame(game, ids)        creates a shared game and links attendees + ground visits
+     Cloud.updateGame(game, ids)     updates a shared game and syncs attendees + ground visits
+     Cloud.deleteGame(gameId)        deletes a shared game (keeps ground visits in `visits`)
+     Cloud.net                       find / request / accept / setEdit / remove (used by network.html)
 
    Ticks are no longer saved. A person's ticks are derived: a team is ticked when they have a
    visit to that team's ground. So one visit ticks every team that plays there.
@@ -14,7 +17,9 @@
    state looks like this:
      me:      { id, name, handle }
      people:  [ { id, name, handle, canEdit, visited: Set of ground ids, ticks: [team names], games: [...] } ]
-     net:     { incoming, outgoing, following, sharing }   see load() below */
+     games:   [ { id, createdBy, date, club, ground, home, away, hg, ag, att, aatt, attendeeIds, names } ]
+     net:     { incoming, outgoing, following, sharing }   see load() below
+     T:       [ [leagueName, ["Club|Ground|Town|Country", ...]], ... ] */
 (function () {
   // Project URL and PUBLISHABLE key. Safe in a page because Row Level Security protects the data.
   const URL = "https://uzwjdgdekinhuikzvswa.supabase.co";
@@ -35,8 +40,8 @@
   // team name -> ground id (number). Filled in on every load from the teams table.
   let teamGround = {};
 
-  // ground id -> [lat, lng]. Filled in on every load from the grounds table.  // ADDED
-  let groundCoords = {}; // ADDED
+  // ground id -> [lat, lng]. Filled in on every load from the grounds table.
+  let groundCoords = {};
 
   // The team names whose ground is in a set of visited ground ids.
   function ticksFrom(visited) {
@@ -178,6 +183,7 @@
     };
     await refresh();
   }
+
   /* ---------- LOADING ----------
      RLS (row level security in the database) means each query only returns what you are allowed to see. */
   async function load() {
@@ -219,34 +225,39 @@
     ); // people whose grounds I can see
     const seeIds = [user.id, ...following.map((c) => c.owner_id)];
 
-    // Games still live in user_data. Ticks no longer do.
-    const { data: rows, error: e4 } = await db
-      .from("user_data")
-      .select("user_id,games")
-      .in("user_id", seeIds);
-    if (e4) throw e4;
-    const R = {};
-    rows.forEach((r) => (R[r.user_id] = r));
-
-    // The team -> ground map, used to turn visits into ticks.
+    // The team -> ground map, used to turn visits into ticks, plus league info for the catalogue.
     const { data: teamRows, error: e5 } = await db
       .from("teams")
-      .select("name,ground_id");
+      .select("name,ground_id,league");
     if (e5) throw e5;
     teamGround = {};
     teamRows.forEach((t) => (teamGround[t.name] = Number(t.ground_id)));
 
-    // The ground -> coordinates map, used to place pins on the map. Grounds without them are left out.  // ADDED
-    const { data: groundRows, error: e7 } = await db // ADDED
-      .from("grounds") // ADDED
-      .select("id,lat,lng"); // ADDED
-    if (e7) throw e7; // ADDED
-    groundCoords = {}; // ADDED
+    // The ground -> coordinates map and ground lookup (name, town, country) for building the UI catalogue.
+    const { data: groundRows, error: e7 } = await db
+      .from("grounds")
+      .select("id,name,town,country,lat,lng");
+    if (e7) throw e7;
+    groundCoords = {};
+    const groundById = {};
     groundRows.forEach((g) => {
-      // ADDED
+      const gid = Number(g.id);
+      groundById[gid] = g;
       if (g.lat != null && g.lng != null)
-        groundCoords[Number(g.id)] = [g.lat, g.lng]; // ADDED
-    }); // ADDED
+        groundCoords[gid] = [g.lat, g.lng];
+    });
+
+    // Build [leagueName, ["Club|Ground|Town|Country", ...]] entries from Supabase teams + grounds.
+    const byLeague = new Map();
+    teamRows.forEach((t) => {
+      const gr = groundById[Number(t.ground_id)];
+      if (!gr) return;
+      const lg = t.league || "Other";
+      const country = gr.country || "England";
+      if (!byLeague.has(lg)) byLeague.set(lg, []);
+      byLeague.get(lg).push(`${t.name}|${gr.name}|${gr.town || ""}|${country}`);
+    });
+    const catalog = [...byLeague.entries()];
 
     // Visits: which grounds each person has been to.
     const { data: visitRows, error: e6 } = await db
@@ -259,15 +270,60 @@
       (V[v.user_id] = V[v.user_id] || new Set()).add(Number(v.ground_id));
     });
 
+    // Shared games + attendees: single source of truth in public.games and public.game_attendees.
+    const { data: attRows, error: e8 } = await db
+      .from("game_attendees")
+      .select("game_id,user_id");
+    if (e8) throw e8;
+
+    const attendeesByGame = new Map();
+    const gamesByUser = new Map();
+    (attRows || []).forEach((a) => {
+      if (!attendeesByGame.has(a.game_id)) attendeesByGame.set(a.game_id, []);
+      attendeesByGame.get(a.game_id).push(a.user_id);
+      if (!gamesByUser.has(a.user_id)) gamesByUser.set(a.user_id, new Set());
+      gamesByUser.get(a.user_id).add(a.game_id);
+    });
+
+    const { data: gameRows, error: e9 } = await db
+      .from("games")
+      .select("*")
+      .order("played_on", { ascending: false });
+    if (e9) throw e9;
+
+    const personLabel = (id) =>
+      id === user.id ? who(id).name || "You" : who(id).name;
+
+    const sharedGames = (gameRows || []).map((g) => {
+      const attendeeIds = attendeesByGame.get(g.id) || [];
+      return {
+        id: g.id,
+        createdBy: g.created_by,
+        date: g.played_on,
+        club: g.club,
+        ground: g.ground,
+        home: g.home_team || "",
+        away: g.away_team || "",
+        hg: g.home_goals == null ? "" : String(g.home_goals),
+        ag: g.away_goals == null ? "" : String(g.away_goals),
+        att: g.attendance == null ? "" : String(g.attendance),
+        aatt: g.away_attendance == null ? "" : String(g.away_attendance),
+        attendeeIds,
+        names: attendeeIds.map(personLabel),
+      };
+    });
+    const gameById = new Map(sharedGames.map((g) => [g.id, g]));
+
     const mk = (id, canEdit) => {
-      const r = R[id] || {};
       const visited = V[id] || new Set();
+      const gIds = gamesByUser.get(id) || new Set();
+      const userGames = [...gIds].map((gid) => gameById.get(gid)).filter(Boolean);
       return {
         ...who(id),
         canEdit,
         visited,
         ticks: ticksFrom(visited),
-        games: Array.isArray(r.games) ? r.games : [],
+        games: userGames,
       };
     };
 
@@ -277,6 +333,8 @@
         mk(user.id, true),
         ...following.map((c) => mk(c.owner_id, c.can_edit)),
       ],
+      games: sharedGames,
+      T: catalog,
       net: {
         incoming: conns
           .filter((c) => c.owner_id === user.id && c.status === "pending")
@@ -380,30 +438,122 @@
     });
   }
 
-  /* mutate(ownerId, change): changes ONE person's games.
-     Reads the LATEST saved row first, so two people editing at once don't overwrite each other.
-     change gets { ticks: [...], games: [...] } and must return { ticks, games }.
-     Ticks written here are ignored; they are derived from visits. Resolves true if it saved. */
-  function mutate(ownerId, change) {
+  const toNullableInt = (v) =>
+    v === "" || v == null || Number.isNaN(Number(v)) ? null : Number(v);
+
+  function gamePayload(game) {
+    return {
+      id: game.id,
+      played_on: game.date,
+      club: game.club,
+      ground: game.ground,
+      home_team: game.home || "",
+      away_team: game.away || "",
+      home_goals: toNullableInt(game.hg),
+      away_goals: toNullableInt(game.ag),
+      attendance: toNullableInt(game.att),
+      away_attendance: toNullableInt(game.aatt),
+    };
+  }
+
+  async function syncVisitsForAttendees(clubName, attendeeIds) {
+    const gid = teamGround[clubName];
+    if (!gid) return true;
+    const results = await Promise.all(
+      attendeeIds.map(async (uid) => {
+        const { error } = await db
+          .from("visits")
+          .upsert(
+            { user_id: uid, ground_id: gid },
+            { onConflict: "user_id,ground_id" },
+          );
+        return !error;
+      }),
+    );
+    return results.every(Boolean);
+  }
+
+  // addGame(game, attendeeIds): creates one shared game row, links attendees, and records visits.
+  function addGame(game, attendeeIds) {
     return enqueue(async () => {
-      const { data, error } = await db
-        .from("user_data")
-        .select("games")
-        .eq("user_id", ownerId)
-        .maybeSingle();
-      if (error) return false;
-      const out = change({
-        ticks: (data && data.ticks) || [],
-        games: (data && data.games) || [],
+      const uniqueIds = [...new Set(attendeeIds)];
+      const { error: e1 } = await db.from("games").insert({
+        ...gamePayload(game),
+        created_by: user.id,
       });
-      const { error: e2 } = await db
-        .from("user_data")
-        .upsert({ user_id: ownerId, games: out.games });
-      if (e2) return false;
-      const p = state && state.people.find((x) => x.id === ownerId);
-      if (p) p.games = out.games;
+      if (e1) return false;
+
+      if (uniqueIds.length) {
+        const { error: e2 } = await db.from("game_attendees").insert(
+          uniqueIds.map((uid) => ({ game_id: game.id, user_id: uid })),
+        );
+        if (e2) return false;
+      }
+
+      const visitsOk = await syncVisitsForAttendees(game.club, uniqueIds);
+      if (!visitsOk) return false;
+
+      await load();
       return true;
-    });
+    }, "Game added");
+  }
+
+  // updateGame(game, attendeeIds): updates the single shared game row and syncs attendees.
+  function updateGame(game, attendeeIds) {
+    return enqueue(async () => {
+      const uniqueIds = [...new Set(attendeeIds)];
+      const row = gamePayload(game);
+      delete row.id;
+
+      const { error: e1 } = await db
+        .from("games")
+        .update(row)
+        .eq("id", game.id);
+      if (e1) return false;
+
+      const { data: existing, error: e2 } = await db
+        .from("game_attendees")
+        .select("user_id")
+        .eq("game_id", game.id);
+      if (e2) return false;
+
+      const prevIds = new Set((existing || []).map((r) => r.user_id));
+      const nextIds = new Set(uniqueIds);
+      const toAdd = [...nextIds].filter((id) => !prevIds.has(id));
+      const toRemove = [...prevIds].filter((id) => !nextIds.has(id));
+
+      if (toAdd.length) {
+        const { error: e3 } = await db.from("game_attendees").insert(
+          toAdd.map((uid) => ({ game_id: game.id, user_id: uid })),
+        );
+        if (e3) return false;
+      }
+
+      if (toRemove.length) {
+        const { error: e4 } = await db
+          .from("game_attendees")
+          .delete()
+          .eq("game_id", game.id)
+          .in("user_id", toRemove);
+        if (e4) return false;
+      }
+
+      const visitsOk = await syncVisitsForAttendees(game.club, uniqueIds);
+      if (!visitsOk) return false;
+
+      await load();
+      return true;
+    }, "Game updated");
+  }
+
+  // deleteGame(gameId): removes the single shared game row (keeps ground visits in `visits`).
+  function deleteGame(gameId) {
+    return enqueue(async () => {
+      const { error } = await db.from("games").delete().eq("id", gameId);
+      if (error) return false;
+      await load();
+      return true;
+    }, "Game removed");
   }
 
   /* ---------- NETWORK ---------- */
@@ -499,9 +649,12 @@
   window.Cloud = {
     start,
     visit,
-    mutate,
+    addGame,
+    updateGame,
+    deleteGame,
     net,
     groundOf: (teamName) => teamGround[teamName],
-    coords: (groundId) => groundCoords[Number(groundId)], // ADDED
+    coords: (groundId) => groundCoords[Number(groundId)],
+    catalog: () => (state && state.T) || [],
   };
 })();
