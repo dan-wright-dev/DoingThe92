@@ -193,10 +193,14 @@
 
             // "Show:" picker for the other people you can see.
             const others = people.filter(p => p.id !== me.id);
-            document.getElementById("pp").innerHTML = others.length
-                ? '<span class="ppl">Show</span>' + others.map(p => `<label><input type="checkbox" data-id="${p.id}"${shown.has(p.id) ? " checked" : ""}>${esc(p.name)}${p.canEdit ? "" : " (view only)"}</label>`).join("")
-                : '<span class="ppl">Add friends in <a href="network.html">Network</a> to see their grounds here.</span>';
-
+            // "Me" comes first. The only ticked option can't be unticked, so at least one stays on.
+            const onlyOneShown = shown.size === 1;
+            const chip = (p, name) => `<label title="${onlyOneShown && shown.has(p.id) ? "Keep at least one person selected" : ""}"><input type="checkbox" data-id="${p.id}"${shown.has(p.id) ? " checked" : ""}${onlyOneShown && shown.has(p.id) ? " disabled" : ""}>${esc(name)}</label>`;
+            document.getElementById("pp").innerHTML =
+                '<span class="ppl">Show</span>' +
+                chip(me, "Me") +
+                others.map(p => chip(p, p.name + (p.canEdit ? "" : " (view only)"))).join("") +
+                (others.length ? "" : ' <span class="ppl">Add friends in <a href="network.html">Network</a> to see their grounds here.</span>');
             // Filter buttons.
             const buttons = [[{ mode: "all", id: null }, "All"]];
             vis.forEach(p => {
@@ -622,8 +626,10 @@
         Cloud.start(state => {
             me = state.me; people = state.people; sharedGames = state.games || [];
             setCatalog(state.T || Cloud.catalog());
-            const saved = new Set(loadShown());
-            shown = new Set([me.id, ...people.filter(p => saved.has(p.id)).map(p => p.id)]);
+            // Remember the last choice, ignoring anyone no longer in your network. Me is on by default.
+            const valid = new Set([me.id, ...people.map(p => p.id)]);
+            shown = new Set(loadShown().filter(id => valid.has(id)));
+            if (!shown.size) shown.add(me.id);
             buildWho(); render();
         });
     </script>

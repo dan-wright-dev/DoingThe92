@@ -64,7 +64,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 16px/1.4 Barlow, system-ui, sans-serif;
+  font:
+    400 16px/1.4 Barlow,
+    system-ui,
+    sans-serif;
 }
 
 main {
@@ -74,7 +77,10 @@ main {
 }
 
 h1 {
-  font: 700 clamp(44px, 12vw, 84px)/0.9 "Barlow Condensed", Impact, sans-serif;
+  font:
+    700 clamp(44px, 12vw, 84px)/0.9 "Barlow Condensed",
+    Impact,
+    sans-serif;
   margin: 8px 0 1.5rem;
   letter-spacing: -0.5px;
 }
@@ -124,7 +130,9 @@ a {
 }
 
 .prog b {
-  font: 700 34px/1 "Barlow Condensed", sans-serif;
+  font:
+    700 34px/1 "Barlow Condensed",
+    sans-serif;
 }
 
 .who {
@@ -175,7 +183,9 @@ a {
   border-radius: 999px;
   background: var(--card);
   color: var(--ink);
-  font: 500 14px Barlow, sans-serif;
+  font:
+    500 14px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -191,6 +201,10 @@ a {
   background: var(--acc);
   border-color: var(--acc);
   color: var(--bg);
+}
+.pp label:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .ctl {
@@ -216,7 +230,9 @@ a {
   border-radius: 6px;
   background: var(--card);
   color: var(--ink);
-  font: 500 14px Barlow, sans-serif;
+  font:
+    500 14px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -241,7 +257,9 @@ a {
 5. THE LIST OF GROUNDS
    --------------------------------------------------------------------- */
 h2 {
-  font: 700 28px/1 "Barlow Condensed", sans-serif;
+  font:
+    700 28px/1 "Barlow Condensed",
+    sans-serif;
   margin: 0;
 }
 
@@ -357,7 +375,9 @@ h2 {
   border-radius: 6px;
   background: transparent;
   color: var(--mute);
-  font: 600 18px/1 Barlow, sans-serif;
+  font:
+    600 18px/1 Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -402,7 +422,9 @@ h2 {
 .log summary {
   cursor: pointer;
   padding: 14px 0;
-  font: 700 24px/1 "Barlow Condensed", sans-serif;
+  font:
+    700 24px/1 "Barlow Condensed",
+    sans-serif;
 }
 
 .log summary span {
@@ -470,7 +492,9 @@ h2 {
   border-radius: 6px;
   background: var(--acc);
   color: var(--bg);
-  font: 500 14px Barlow, sans-serif;
+  font:
+    500 14px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -541,7 +565,9 @@ td button {
   border-radius: 6px;
   background: var(--card);
   color: var(--ink);
-  font: 500 13px Barlow, sans-serif;
+  font:
+    500 13px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -694,7 +720,9 @@ td button {
   border-radius: 6px;
   background: var(--card);
   color: var(--ink);
-  font: 500 13px Barlow, sans-serif;
+  font:
+    500 13px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
