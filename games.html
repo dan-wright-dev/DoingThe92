@@ -224,16 +224,20 @@
             return away ? `${main || "—"} (${away} away)` : main;
         }
 
-        function renderSummary(totalCount, shownCount, games) {
+        function renderSummary(totalCount, shownCount, games, totalMiles) {
             const uniqueGrounds = new Set(
                 games.map(g => (g.club || g.ground || "").trim().toLowerCase()).filter(Boolean)
             ).size;
             const countText = shownCount === totalCount
                 ? `${totalCount} ${totalCount === 1 ? "game" : "games"}`
                 : `${shownCount} of ${totalCount} games`;
+            const milesPill = totalMiles > 0
+                ? `<span class="gh-pill">${Math.round(totalMiles).toLocaleString("en-GB")} mi travelled</span>`
+                : "";
             summaryEl.innerHTML =
                 `<span class="gh-pill">${esc(countText)}</span>` +
-                `<span class="gh-pill">${uniqueGrounds} ${uniqueGrounds === 1 ? "ground" : "grounds"}</span>`;
+                `<span class="gh-pill">${uniqueGrounds} ${uniqueGrounds === 1 ? "ground" : "grounds"}</span>` +
+                milesPill;
         }
 
         function render() {
@@ -241,8 +245,14 @@
             const totalGames = allGames();
             const games = filteredGames();
             const listEl = document.getElementById("list");
-            renderSummary(totalGames.length, games.length, games);
-
+            const scope = whoFilter === "all" ? null : (whoFilter === "me" ? me.id : whoFilter);
+            let totalMiles = 0;
+            games.forEach(g => (g.attendeeIds || []).forEach(id => {
+                if (scope && id !== scope) return;
+                const mi = Cloud.travelMiles(id, g.club);
+                if (mi != null) totalMiles += mi;
+            }));
+            renderSummary(totalGames.length, games.length, games, totalMiles);
             fCsv.disabled = games.length === 0;
             fJson.disabled = games.length === 0;
 
@@ -271,9 +281,12 @@
                 const matchText = (g.home || g.away)
                     ? `${g.home || "?"} v ${g.away || "?"}`
                     : (g.match || g.club || "");
-                const whoTags = (g.who || []).map(name =>
-                    `<span class="gh-tag">${esc(name)}</span>`
-                ).join("");
+                const whoTags = (g.who || []).map((name, i) => {
+                    const id = (g.attendeeIds || [])[i];
+                    const mi = id ? Cloud.travelMiles(id, g.club) : null;
+                    const suffix = mi != null ? ` · ${Math.round(mi)} mi` : "";
+                    return `<span class="gh-tag">${esc(name)}${suffix}</span>`;
+                }).join("");
                 const editable = canModifyGame(g);
                 const actions = editable
                     ? `<div class="gh-actions"><button type="button" data-edit="${esc(g.id)}">Edit</button><button type="button" data-del="${esc(g.id)}">Remove</button></div>`
@@ -298,7 +311,8 @@
             if (!games.length) return;
             const headers = [
                 "id", "date", "ground", "club", "home_team", "away_team",
-                "home_goals", "away_goals", "attendance", "away_attendance", "who_went"
+                "home_goals", "away_goals", "attendance", "away_attendance", "who_went",
+                "miles_travelled"
             ];
             const lines = [
                 headers.map(csvCell).join(","),
@@ -313,7 +327,10 @@
                     g.ag ?? "",
                     g.att ?? "",
                     g.aatt ?? "",
-                    (g.who || []).join("; ")
+                    (g.who || []).join("; "), (g.attendeeIds || []).map((id, i) => {
+                        const mi = Cloud.travelMiles(id, g.club);
+                        return mi != null ? `${(g.who || [])[i] || ""}: ${mi.toFixed(1)}` : null;
+                    }).filter(Boolean).join("; ")
                 ].map(csvCell).join(","))
             ];
             downloadFile(`doing-the-92-games-${exportStamp()}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8");

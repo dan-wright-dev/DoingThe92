@@ -219,6 +219,9 @@
           id: p.user_id,
           name: p.display_name,
           handle: p.handle,
+          home_postcode: p.home_postcode,
+          home_lat: p.home_lat,
+          home_lng: p.home_lng,
         }),
     );
     const who = (id) => P[id] || { id, name: "Unknown", handle: "" };
@@ -649,7 +652,52 @@
       if (!document.hidden && loaded) refresh();
     });
   }
+  /* ---------- MILES ---------- */
+  // Round trip from a person's home to a club's ground, in straight-line miles. Use 1 for one way.
+  const TRIP_FACTOR = 2;
 
+  function milesBetween(lat1, lng1, lat2, lng2) {
+    const R = 3958.8;
+    const rad = (d) => (d * Math.PI) / 180;
+    const dLat = rad(lat2 - lat1);
+    const dLng = rad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Miles travelled by one person to a club's ground, or null if either home or ground is unknown.
+  function travelMiles(userId, clubName) {
+    const person = state && state.people.find((p) => p.id === userId);
+    const gid = teamGround[clubName];
+    const pos = gid && groundCoords[gid];
+    if (!person || person.home_lat == null || person.home_lng == null || !pos)
+      return null;
+    return (
+      milesBetween(person.home_lat, person.home_lng, pos[0], pos[1]) *
+      TRIP_FACTOR
+    );
+  }
+
+  // Saves the signed-in user's profile fields (used by profile.html), then reloads.
+  async function saveProfile(fields) {
+    const { error } = await db
+      .from("profiles")
+      .update({
+        display_name: fields.name,
+        home_postcode: fields.home_postcode,
+        home_lat: fields.home_lat,
+        home_lng: fields.home_lng,
+      })
+      .eq("user_id", user.id);
+    if (error) {
+      setStatus("Could not save profile: " + error.message, true);
+      return false;
+    }
+    await refresh();
+    return true;
+  }
   window.Cloud = {
     start,
     visit,
@@ -660,5 +708,7 @@
     groundOf: (teamName) => teamGround[teamName],
     coords: (groundId) => groundCoords[Number(groundId)],
     catalog: () => (state && state.T) || [],
+    saveProfile,
+    travelMiles,
   };
 })();
