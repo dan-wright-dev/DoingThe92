@@ -52,7 +52,9 @@
   border-radius: 6px;
   background: var(--acc, #22c55e);
   color: var(--bg, #12151c);
-  font: 500 14px Barlow, sans-serif;
+  font:
+    500 14px Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -98,9 +100,13 @@
   border-radius: 6px;
   background: var(--ink, #f3f4f6);
   color: var(--bg, #12151c);
-  font: 500 14px Barlow, sans-serif;
+  font:
+    500 14px Barlow,
+    sans-serif;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
 }
 
 .ctoast.show {
@@ -190,7 +196,9 @@
   border-top: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   background: transparent;
   color: var(--ink, #f3f4f6);
-  font: 500 15px Barlow, sans-serif;
+  font:
+    500 15px Barlow,
+    sans-serif;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -208,6 +216,30 @@
 
 .cpanel #cout {
   color: #d64545;
+}
+.ttl-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.theme-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 6px;
+  background: var(--card, #181c26);
+  color: var(--ink, #f3f4f6);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-btn:focus-visible {
+  outline: 2px solid var(--acc, #22c55e);
+  outline-offset: 2px;
 }
 
 /* ---------- Logged Games (games.html) ---------- */
@@ -280,7 +312,9 @@
   border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
   background: var(--bg, #12151c);
   color: var(--ink, #f3f4f6);
-  font: 500 0.88rem Barlow, sans-serif;
+  font:
+    500 0.88rem Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -320,7 +354,8 @@
 
 .tw td {
   padding: 0.72rem 0.85rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 65%, transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 65%, transparent);
   vertical-align: middle;
   color: var(--ink, #f3f4f6);
 }
@@ -356,7 +391,8 @@
   font-size: 0.78rem;
   color: var(--ink, #f3f4f6);
   background: color-mix(in srgb, var(--ink, #f3f4f6) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 70%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--line, rgba(255, 255, 255, 0.14)) 70%, transparent);
 }
 
 .gh-actions {
@@ -372,7 +408,9 @@
   border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
   background: var(--bg, #12151c);
   color: var(--ink, #f3f4f6);
-  font: 500 0.82rem Barlow, sans-serif;
+  font:
+    500 0.82rem Barlow,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -448,7 +486,17 @@ dialog#ed::backdrop {
 }
 
 /* ---------- Focus & Responsive ---------- */
-:is(.lock button, .cbar button, .cham, .cpanel a, .cpanel button, .gh-filters select, .gh-filters input, .gh-reset, .gh-actions button):focus-visible {
+:is(
+  .lock button,
+  .cbar button,
+  .cham,
+  .cpanel a,
+  .cpanel button,
+  .gh-filters select,
+  .gh-filters input,
+  .gh-reset,
+  .gh-actions button
+):focus-visible {
   outline: 2px solid var(--acc, #22c55e);
   outline-offset: 2px;
 }

@@ -144,15 +144,18 @@
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
       '<div id="cpanel" class="cpanel" hidden><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
-    // Put the menu on the same row as the page title, so the two line up.
+    // Put the theme button and menu on the same row as the page title, so they line up.
+    const tools = document.createElement("div");
+    tools.className = "ttl-tools";
+    tools.append(Theme.button(), menu);
     const title = document.querySelector("main h1");
     if (title) {
       const row = document.createElement("div");
       row.className = "ttl";
       title.replaceWith(row);
-      row.append(title, menu);
+      row.append(title, tools);
     } else {
-      document.querySelector("main").prepend(menu);
+      document.querySelector("main").prepend(tools);
     }
     const ham = menu.querySelector("#cham"),
       panel = menu.querySelector("#cpanel");
@@ -243,8 +246,7 @@
     groundRows.forEach((g) => {
       const gid = Number(g.id);
       groundById[gid] = g;
-      if (g.lat != null && g.lng != null)
-        groundCoords[gid] = [g.lat, g.lng];
+      if (g.lat != null && g.lng != null) groundCoords[gid] = [g.lat, g.lng];
     });
 
     // Build [leagueName, ["Club|Ground|Town|Country", ...]] entries from Supabase teams + grounds.
@@ -317,7 +319,9 @@
     const mk = (id, canEdit) => {
       const visited = V[id] || new Set();
       const gIds = gamesByUser.get(id) || new Set();
-      const userGames = [...gIds].map((gid) => gameById.get(gid)).filter(Boolean);
+      const userGames = [...gIds]
+        .map((gid) => gameById.get(gid))
+        .filter(Boolean);
       return {
         ...who(id),
         canEdit,
@@ -484,9 +488,9 @@
       if (e1) return false;
 
       if (uniqueIds.length) {
-        const { error: e2 } = await db.from("game_attendees").insert(
-          uniqueIds.map((uid) => ({ game_id: game.id, user_id: uid })),
-        );
+        const { error: e2 } = await db
+          .from("game_attendees")
+          .insert(uniqueIds.map((uid) => ({ game_id: game.id, user_id: uid })));
         if (e2) return false;
       }
 
@@ -523,9 +527,9 @@
       const toRemove = [...prevIds].filter((id) => !nextIds.has(id));
 
       if (toAdd.length) {
-        const { error: e3 } = await db.from("game_attendees").insert(
-          toAdd.map((uid) => ({ game_id: game.id, user_id: uid })),
-        );
+        const { error: e3 } = await db
+          .from("game_attendees")
+          .insert(toAdd.map((uid) => ({ game_id: game.id, user_id: uid })));
         if (e3) return false;
       }
 

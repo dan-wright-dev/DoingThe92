@@ -9,6 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
         rel="stylesheet">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cloud.css">
 </head>
@@ -267,17 +268,17 @@
                 </thead>
                 <tbody>
                     ${games.map(g => {
-                        const matchText = (g.home || g.away)
-                            ? `${g.home || "?"} v ${g.away || "?"}`
-                            : (g.match || g.club || "");
-                        const whoTags = (g.who || []).map(name =>
-                            `<span class="gh-tag">${esc(name)}</span>`
-                        ).join("");
-                        const editable = canModifyGame(g);
-                        const actions = editable
-                            ? `<div class="gh-actions"><button type="button" data-edit="${esc(g.id)}">Edit</button><button type="button" data-del="${esc(g.id)}">Remove</button></div>`
-                            : "";
-                        return `<tr>
+                const matchText = (g.home || g.away)
+                    ? `${g.home || "?"} v ${g.away || "?"}`
+                    : (g.match || g.club || "");
+                const whoTags = (g.who || []).map(name =>
+                    `<span class="gh-tag">${esc(name)}</span>`
+                ).join("");
+                const editable = canModifyGame(g);
+                const actions = editable
+                    ? `<div class="gh-actions"><button type="button" data-edit="${esc(g.id)}">Edit</button><button type="button" data-del="${esc(g.id)}">Remove</button></div>`
+                    : "";
+                return `<tr>
                             <td class="gh-date">${esc(g.date)}</td>
                             <td>${esc(g.ground || g.club || "")}</td>
                             <td class="gh-match-main">${esc(matchText)}</td>
@@ -286,7 +287,7 @@
                             <td><div class="gh-who-list">${whoTags}</div></td>
                             <td>${actions}</td>
                         </tr>`;
-                    }).join("")}
+            }).join("")}
                 </tbody>
             </table></div>`;
         }

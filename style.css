@@ -726,6 +726,32 @@ td button {
   cursor: pointer;
 }
 
+/* ---------------------------------------------------------------------
+9. LEAFLET CONTROLS & POPUPS FOLLOW THE THEME
+   --------------------------------------------------------------------- */
+#map .leaflet-container {
+  background: var(--card);
+  color: var(--ink);
+}
+
+#map .leaflet-popup-content-wrapper,
+#map .leaflet-popup-tip {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.25);
+}
+
+#map .leaflet-popup-close-button {
+  color: var(--mute);
+}
+
+#map .leaflet-bar a,
+#map .leaflet-bar a:hover {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
 /* Keep [hidden] authoritative even when combined with display utilities. */
 [hidden] {
   display: none !important;

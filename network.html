@@ -5,14 +5,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Network | Doing the 92</title>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cloud.css">
     <style>
         /* Styles for this page only. */
-        main h2 { margin: 32px 0 12px; }
+        main h2 {
+            margin: 32px 0 12px;
+        }
 
-        .nf { display: flex; flex-wrap: wrap; gap: 8px; }
+        .nf {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
         .nf input {
             flex: 1 1 220px;
             padding: 9px 12px;
@@ -23,9 +33,18 @@
             font: inherit;
         }
 
-        #found { min-height: 1.4em; margin: 12px 0 0; }
-        #found:empty { display: none; }
-        #found > span { margin-right: 8px; }
+        #found {
+            min-height: 1.4em;
+            margin: 12px 0 0;
+        }
+
+        #found:empty {
+            display: none;
+        }
+
+        #found>span {
+            margin-right: 8px;
+        }
 
         .btn {
             padding: 9px 14px;
@@ -36,9 +55,21 @@
             font: 500 14px Barlow, sans-serif;
             cursor: pointer;
         }
-        .btn.primary { background: var(--acc); border-color: var(--acc); color: var(--bg); }
-        .btn.danger { color: #d64545; }
-        .btn:disabled { opacity: 0.5; cursor: default; }
+
+        .btn.primary {
+            background: var(--acc);
+            border-color: var(--acc);
+            color: var(--bg);
+        }
+
+        .btn.danger {
+            color: #d64545;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
 
         .nl {
             list-style: none;
@@ -47,6 +78,7 @@
             display: grid;
             gap: 8px;
         }
+
         .nl li {
             display: flex;
             flex-wrap: wrap;
@@ -58,21 +90,37 @@
             border: 1px solid var(--line);
             border-radius: 6px;
         }
+
         .nl li.empty {
             background: none;
             border: 0;
             padding: 0;
             color: var(--mute);
         }
-        .nl li > span {
+
+        .nl li>span {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             gap: 8px;
         }
-        .nl .h { color: var(--mute); font-size: 14px; }
-        .nl label { display: inline-flex; align-items: center; gap: 6px; }
-        .nl input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--acc); }
+
+        .nl .h {
+            color: var(--mute);
+            font-size: 14px;
+        }
+
+        .nl label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nl input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--acc);
+        }
     </style>
 </head>
 
@@ -85,7 +133,8 @@
 
         <h2>Find someone</h2>
         <form class="nf" id="nf">
-            <input id="nh" placeholder="Their handle" autocapitalize="none" autocomplete="off" aria-label="Handle" required>
+            <input id="nh" placeholder="Their handle" autocapitalize="none" autocomplete="off" aria-label="Handle"
+                required>
             <button class="btn" type="submit">Search</button>
         </form>
         <p class="sub" id="found" role="status"></p>
