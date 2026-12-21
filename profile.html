@@ -12,6 +12,28 @@
     <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cloud.css">
+    <style>
+        .fav-list {
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        fieldset {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 10px 12px;
+            color: var(--ink);
+        }
+
+        legend {
+            color: var(--mute);
+            padding: 0 4px;
+        }
+
+        #ff h2 {
+            margin: 0;
+        }
+    </style>
 </head>
 
 <body>
@@ -31,6 +53,28 @@
             <p id="p_status" class="ok" role="status"></p>
             <p id="p_err" class="err" role="alert"></p>
         </form>
+        <form id="ff" class="gf prog" style="display:grid;padding:16px;margin-top:14px;">
+            <h2>Favourites</h2>
+            <fieldset class="wide">
+                <legend>Leagues</legend>
+                <div id="f_leagues" class="pp"></div>
+            </fieldset>
+            <fieldset class="wide">
+                <legend>Teams</legend>
+                <input id="f_team_q" type="search" placeholder="Search teams" autocomplete="off">
+                <div id="f_teams" class="pp fav-list"></div>
+            </fieldset>
+            <fieldset class="wide">
+                <legend>Grounds</legend>
+                <input id="f_ground_q" type="search" placeholder="Search grounds or towns" autocomplete="off">
+                <div id="f_grounds" class="pp fav-list"></div>
+            </fieldset>
+            <div class="wide">
+                <button type="submit">Save favourites</button>
+            </div>
+            <p id="f_status" class="ok" role="status"></p>
+            <p id="f_err" class="err" role="alert"></p>
+        </form>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
@@ -41,7 +85,76 @@
         const pPc = document.getElementById("p_pc");
         const pStatus = document.getElementById("p_status");
         const pErr = document.getElementById("p_err");
-        let currentMe = null;
+        let currentMe = null; const ff = document.getElementById("ff");
+        const fStatus = document.getElementById("f_status");
+        const fErr = document.getElementById("f_err");
+        let favsBuilt = false;
+
+        function esc(s) {
+            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+        }
+
+        // Builds the tick lists once, ticking the saved favourites. Later reloads don't rebuild them,
+        // so unsaved choices survive when you come back to the tab.
+        function buildFavourites(state) {
+            if (favsBuilt) return;
+            favsBuilt = true;
+
+            const T = Cloud.catalog();
+            const chip = (value, text, checked) =>
+                `<label><input type="checkbox" value="${esc(value)}"${checked ? " checked" : ""}>${esc(text)}</label>`;
+            const favs = state.me.favourites || { teams: [], leagues: [], grounds: [] };
+
+            document.getElementById("f_leagues").innerHTML = T
+                .map(([league]) => chip(league, league, favs.leagues.includes(league)))
+                .join("");
+
+            const teams = [];
+            const grounds = new Map();
+            T.forEach(([league, rows]) => rows.forEach(r => {
+                const [club, groundName, town] = r.split("|");
+                teams.push([club, league]);
+                const gid = Cloud.groundOf(club);
+                if (gid && !grounds.has(String(gid))) grounds.set(String(gid), `${groundName}, ${town}`);
+            }));
+
+            teams.sort((a, b) => a[0].localeCompare(b[0]));
+            document.getElementById("f_teams").innerHTML = teams
+                .map(([club, league]) => chip(club, `${club} (${league})`, favs.teams.includes(club)))
+                .join("");
+
+            const sortedGrounds = [...grounds.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+            document.getElementById("f_grounds").innerHTML = sortedGrounds
+                .map(([gid, text]) => chip(gid, text, favs.grounds.includes(Number(gid))))
+                .join("");
+
+            // Search boxes hide the chips that don't match.
+            [["f_team_q", "f_teams"], ["f_ground_q", "f_grounds"]].forEach(([qId, listId]) => {
+                document.getElementById(qId).addEventListener("input", e => {
+                    const term = e.target.value.trim().toLowerCase();
+                    document.querySelectorAll(`#${listId} label`).forEach(l => {
+                        l.hidden = !!term && !l.textContent.toLowerCase().includes(term);
+                    });
+                });
+            });
+        }
+
+        ff.addEventListener("submit", async e => {
+            e.preventDefault();
+            fErr.textContent = "";
+            fStatus.textContent = "";
+            if (!currentMe) return;
+
+            const pick = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+
+            const ok = await Cloud.saveFavourites({
+                leagues: pick("f_leagues"),
+                teams: pick("f_teams"),
+                grounds: pick("f_grounds").map(Number)
+            });
+            if (ok) fStatus.textContent = "Favourites saved.";
+            else fErr.textContent = "Could not save favourites.";
+        });
 
         async function lookupPostcode(raw) {
             const clean = raw.trim().toUpperCase().replace(/\s+/g, "");
@@ -96,6 +209,7 @@
         Cloud.start(state => {
             currentMe = state.me;
             if (!currentMe) return;
+            buildFavourites(state);
             pName.value = currentMe.name || "";
             pPc.value = currentMe.home_postcode || "";
         });
