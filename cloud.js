@@ -143,8 +143,7 @@
     menu.className = "cmenu";
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
-      '<div id="cpanel" class="cpanel" hidden><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
-    // Put the home button, theme button and menu on the same row as the page title, so they line up.
+      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>'; // Put the home button, theme button and menu on the same row as the page title, so they line up.
     // The home page doesn't need a home button, so it's only added elsewhere.
     const onHome = !!document.getElementById("out");
     const tools = document.createElement("div");
@@ -344,9 +343,22 @@
         games: userGames,
       };
     };
-
+    // Your favourite teams, leagues and grounds.
+    const [ft, fl, fg] = await Promise.all([
+      db.from("favourite_teams").select("team_name").eq("user_id", user.id),
+      db.from("favourite_leagues").select("league_name").eq("user_id", user.id),
+      db.from("favourite_grounds").select("ground_id").eq("user_id", user.id),
+    ]);
+    for (const r of [ft, fl, fg]) if (r.error) throw r.error;
     state = {
-      me: who(user.id),
+      me: {
+        ...who(user.id),
+        favourites: {
+          teams: ft.data.map((r) => r.team_name),
+          leagues: fl.data.map((r) => r.league_name),
+          grounds: fg.data.map((r) => Number(r.ground_id)),
+        },
+      },
       people: [
         mk(user.id, true),
         ...following.map((c) => mk(c.owner_id, c.can_edit)),
@@ -575,7 +587,37 @@
       return true;
     }, "Game removed");
   }
+  /* ---------- FAVOURITES ----------
+     Replaces the signed-in user's favourite teams, leagues and grounds.
+     favs = { teams: [names], leagues: [names], grounds: [ground ids] } */
+  const FAV_TABLES = {
+    teams: { table: "favourite_teams", col: "team_name" },
+    leagues: { table: "favourite_leagues", col: "league_name" },
+    grounds: { table: "favourite_grounds", col: "ground_id" },
+  };
 
+  function saveFavourites(favs) {
+    return enqueue(async () => {
+      for (const kind of Object.keys(FAV_TABLES)) {
+        const { table, col } = FAV_TABLES[kind];
+        const values = (favs && favs[kind]) || [];
+
+        const { error: e1 } = await db
+          .from(table)
+          .delete()
+          .eq("user_id", user.id);
+        if (e1) return false;
+
+        if (values.length) {
+          const rows = values.map((v) => ({ user_id: user.id, [col]: v }));
+          const { error: e2 } = await db.from(table).insert(rows);
+          if (e2) return false;
+        }
+      }
+      await load();
+      return true;
+    }, "Favourites saved");
+  }
   /* ---------- NETWORK ---------- */
   // Runs a connections change, then reloads so every page shows the new situation.
   async function netOp(request) {
