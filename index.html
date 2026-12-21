@@ -293,6 +293,27 @@
             const add = e.target.checked;
             const gid = Cloud.groundOf(c);
             if (!gid) return;
+
+            // Warn before unticking, because it also unticks every other team at the same ground.
+            if (!add) {
+                const ground = G[c] ? G[c][1] : c;
+                const owner = p.id === me.id ? "your" : `${label(p)}'s`;
+                const sharing = ALL_ROWS
+                    .filter(r => Cloud.groundOf(r.club) === gid && r.club !== c)
+                    .map(r => r.club);
+
+                let msg = `Untick ${c}? This removes ${owner} visit to ${ground}.`;
+                if (sharing.length) {
+                    msg += `\n\nThese teams also play at ${ground}, so they will be unticked too:\n${sharing.join("\n")}`;
+                }
+                msg += "\n\nContinue?";
+
+                if (!confirm(msg)) {
+                    e.target.checked = true;   // put the box back as it was
+                    return;
+                }
+            }
+
             await Cloud.visit(p.id, gid, add);
             render();
         });

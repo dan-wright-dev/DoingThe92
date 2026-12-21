@@ -144,9 +144,20 @@
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
       '<div id="cpanel" class="cpanel" hidden><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
-    // Put the theme button and menu on the same row as the page title, so they line up.
+    // Put the home button, theme button and menu on the same row as the page title, so they line up.
+    // The home page doesn't need a home button, so it's only added elsewhere.
+    const onHome = !!document.getElementById("out");
     const tools = document.createElement("div");
     tools.className = "ttl-tools";
+    if (!onHome) {
+      const home = document.createElement("a");
+      home.href = "index.html";
+      home.className = "theme-btn home-btn";
+      home.textContent = "⌂";
+      home.title = "Home";
+      home.setAttribute("aria-label", "Home");
+      tools.append(home);
+    }
     tools.append(Theme.button(), menu);
     const title = document.querySelector("main h1");
     if (title) {
@@ -496,11 +507,11 @@
           .insert(uniqueIds.map((uid) => ({ game_id: game.id, user_id: uid })));
         if (e2) return false;
       }
-
       const visitsOk = await syncVisitsForAttendees(game.club, uniqueIds);
       if (!visitsOk) return false;
 
       await load();
+      apply(state);
       return true;
     }, "Game added");
   }
@@ -549,6 +560,7 @@
       if (!visitsOk) return false;
 
       await load();
+      apply(state);
       return true;
     }, "Game updated");
   }
@@ -559,6 +571,7 @@
       const { error } = await db.from("games").delete().eq("id", gameId);
       if (error) return false;
       await load();
+      apply(state);
       return true;
     }, "Game removed");
   }

@@ -510,3 +510,10 @@ dialog#ed::backdrop {
     width: 100%;
   }
 }
+/* ---------- Home button ---------- */
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
