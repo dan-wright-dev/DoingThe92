@@ -368,7 +368,15 @@
 
         /* ---------- 5. THE GAMES LOG ---------- */
         const gf = document.getElementById("gf"), gg = document.getElementById("gg"), gd = document.getElementById("gd"), gh = document.getElementById("gh"), ga = document.getElementById("ga"), ghg = document.getElementById("ghg"), gag = document.getElementById("gag"), gat = document.getElementById("gat"), gaa = document.getElementById("gaa"), gerr = document.getElementById("gerr"), gok = document.getElementById("gok"), who2 = document.getElementById("who2");
-        const club = () => CL[gg.value.trim().toLowerCase()] || "";
+        // Enter moves to the next field instead of saving the game.
+        // Only the "Add game" button submits the form.
+        gf.addEventListener("keydown", e => {
+            if (e.key !== "Enter" || e.target.type === "submit") return;
+            e.preventDefault();
+            const fields = [...gf.querySelectorAll("input:not([type=checkbox]), select, button[type=submit]")];
+            const next = fields[fields.indexOf(e.target) + 1];
+            if (next) next.focus();
+        }); const club = () => CL[gg.value.trim().toLowerCase()] || "";
 
         gd.value = new Date().toISOString().slice(0, 10);   // default the date to today
         gg.addEventListener("input", () => { const c = club(); if (c) gh.value = c });
