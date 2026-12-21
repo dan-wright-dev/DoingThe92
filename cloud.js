@@ -143,8 +143,7 @@
     menu.className = "cmenu";
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
-      '<div id="cpanel" class="cpanel" hidden><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
-    // Put the home button, theme button and menu on the same row as the page title, so they line up.
+      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>'; // Put the home button, theme button and menu on the same row as the page title, so they line up.
     // The home page doesn't need a home button, so it's only added elsewhere.
     const onHome = !!document.getElementById("out");
     const tools = document.createElement("div");
