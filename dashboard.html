@@ -352,6 +352,60 @@
             padding: 12px 0;
         }
 
+        /* Achievements */
+        .ach-person {
+            margin-bottom: 28px;
+        }
+
+        .ach-person h3 {
+            margin: 0 0 4px;
+            font: 700 26px/1 "Barlow Condensed", sans-serif;
+        }
+
+        .ach-group {
+            margin: 18px 0 8px;
+            font: 600 14px Barlow, sans-serif;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--mute);
+        }
+
+        .ach-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 8px;
+        }
+
+        .ach {
+            display: grid;
+            gap: 2px;
+            padding: 10px 12px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+        }
+
+        .ach b {
+            font-weight: 600;
+        }
+
+        .ach small {
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        .ach.won {
+            border-color: var(--acc);
+        }
+
+        .ach.locked {
+            opacity: .5;
+        }
+
+        .ach-prog {
+            font-variant-numeric: tabular-nums;
+        }
+
         @media (max-width: 560px) {
             .dl-row {
                 grid-template-columns: 1fr;
@@ -411,10 +465,14 @@
         <h2>Still to visit</h2>
         <section id="todo" aria-label="Grounds still to visit"></section>
 
+        <h2>Achievements</h2>
+        <section id="achievements" aria-label="Achievements"></section>
+
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
     <script src="cloud.js"></script>
+    <script src="achievements.js"></script>
     <script>
         // The four English leagues that make up the 92.
         const ENG = ["Premier League", "Championship", "League One", "League Two"];
@@ -461,7 +519,7 @@
 
         const ticked = (p, row) => row.gid != null && p.visited.has(Number(row.gid));
 
-        // Bar for a count out of a total. Complete counts turn gold and get a tick.
+        // Bar for a count out of a total. Complete counts turn gold.
         const barHtml = (n, total) => {
             const complete = total > 0 && n === total;
             return `<div class="bar"><i class="${complete ? "done" : ""}" style="width:${pct(n, total)}%"></i></div>`;
@@ -638,6 +696,7 @@
             renderStats(people);
             renderRecent(people);
             renderTodo(rows, people);
+            Achievements.render($("achievements"), state, people);
         }
 
         $("pp").addEventListener("change", e => {
