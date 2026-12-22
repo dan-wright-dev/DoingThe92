@@ -104,16 +104,35 @@
             margin-top: 6px;
         }
 
-        /* Two columns on wide screens, stacked on phones. */
+        /* Sections stack: Games and miles above Recent games. */
         .dash-two {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
+            display: block;
+        }
+
+        .dash-two>* {
+            min-width: 0;
         }
 
         .tw table th.n,
         .tw table td.n {
             text-align: right;
+        }
+
+        /* Equal-width columns in the stats table */
+        #stats table {
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        #stats th,
+        #stats td {
+            white-space: normal;
+            text-align: center;
+        }
+
+        #stats th:first-child,
+        #stats td:first-child {
+            text-align: left;
         }
 
         .dr {
@@ -178,12 +197,6 @@
             padding: 12px 0;
         }
 
-        .foot {
-            margin-top: 40px;
-            color: var(--mute);
-            font-size: 13px;
-        }
-
         @media (max-width: 560px) {
             .dl-row {
                 grid-template-columns: 1fr;
@@ -191,6 +204,12 @@
 
             .dc-count {
                 font-size: 68px;
+            }
+
+            #stats th,
+            #stats td {
+                padding: 6px 6px;
+                font-size: 13px;
             }
         }
 
@@ -303,10 +322,10 @@
 
         function renderStats(people) {
             $("stats").innerHTML = `<table>
-                <thead><tr><th>Person</th><th class="n">Games</th><th class="n">Grounds</th><th class="n">Miles</th><th class="n">Avg miles per game</th></tr></thead>
+                <thead><tr><th>Person</th><th>Games</th><th>Grounds</th><th>Miles</th><th>Avg miles per game</th></tr></thead>
                 <tbody>${people.map(p => {
                 const s = statsFor(p);
-                return `<tr><td>${esc(nameOf(p))}</td><td class="n">${s.games}</td><td class="n">${s.grounds}</td><td class="n">${fmt(Math.round(s.miles))}</td><td class="n">${s.games ? fmt(Math.round(s.miles / s.games)) : "–"}</td></tr>`;
+                return `<tr><td>${esc(nameOf(p))}</td><td>${s.games}</td><td>${s.grounds}</td><td>${fmt(Math.round(s.miles))}</td><td>${s.games ? fmt(Math.round(s.miles / s.games)) : "–"}</td></tr>`;
             }).join("")}</tbody>
             </table>`;
         }
