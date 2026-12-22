@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <title>Dashboard - Doing the 92</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="cloud.css">
+    <style>
+        /* Dashboard only. Uses the colour variables from style.css. */
+        main h2 {
+            margin: 36px 0 12px;
+        }
+
+        .sub {
+            margin: 0 0 4px;
+        }
+
+        /* Hero: one card per person, with the count set large. */
+        .dash-hero {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 12px;
+        }
+
+        .dash-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 16px 18px 18px;
+        }
+
+        .dc-name {
+            margin: 0;
+            color: var(--mute);
+            font-weight: 500;
+        }
+
+        .dc-count {
+            margin: 6px 0 10px;
+            font: 700 84px/0.9 "Barlow Condensed", sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dc-of {
+            color: var(--mute);
+            font-size: 0.4em;
+            font-weight: 600;
+        }
+
+        .dc-sub {
+            margin: 8px 0 0;
+            color: var(--mute);
+            font-size: 14px;
+        }
+
+        /* Per-league ledger. */
+        .dl-row {
+            display: grid;
+            grid-template-columns: minmax(0, 170px) 1fr;
+            gap: 12px 18px;
+            align-items: start;
+            padding: 14px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .dl-row:first-child {
+            border-top: 0;
+        }
+
+        .dl-league {
+            margin: 0;
+            font: 700 22px/1.1 "Barlow Condensed", sans-serif;
+        }
+
+        .dl-cells {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 14px;
+        }
+
+        .dl-cell {
+            display: grid;
+            gap: 2px;
+        }
+
+        .dl-who {
+            color: var(--mute);
+            font-size: 14px;
+        }
+
+        .dl-num {
+            font: 700 30px/1 "Barlow Condensed", sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dl-cell .bar {
+            margin-top: 6px;
+        }
+
+        /* Two columns on wide screens, stacked on phones. */
+        .dash-two {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .tw table th.n,
+        .tw table td.n {
+            text-align: right;
+        }
+
+        .dr {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 0;
+        }
+
+        .dr li {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 2px 12px;
+            padding: 10px 0;
+            border-top: 1px solid var(--line);
+            font-size: 14px;
+        }
+
+        .dr li:first-child {
+            border-top: 0;
+        }
+
+        .dr time {
+            color: var(--mute);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dr-score {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dr-who {
+            grid-column: 2 / -1;
+            color: var(--mute);
+        }
+
+        .dl-todo {
+            list-style: none;
+            margin: 8px 0 0;
+            padding: 0;
+            columns: 2 260px;
+            column-gap: 24px;
+        }
+
+        .dl-todo li {
+            break-inside: avoid;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--line);
+            font-size: 14px;
+        }
+
+        .dl-g {
+            display: block;
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        .empty {
+            color: var(--mute);
+            padding: 12px 0;
+        }
+
+        .foot {
+            margin-top: 40px;
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        @media (max-width: 560px) {
+            .dl-row {
+                grid-template-columns: 1fr;
+            }
+
+            .dc-count {
+                font-size: 68px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bar i {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Dashboard</h1>
+        <p class="sub" id="scope">Loading your grounds...</p>
+        <div class="pp" id="pp" aria-label="People shown"></div>
+
+        <h2>The 92</h2>
+        <section class="dash-hero" id="hero" aria-label="Grounds ticked, per person"></section>
+
+        <h2>By league</h2>
+        <section id="leagues" aria-label="Grounds ticked by league"></section>
+
+        <div class="dash-two">
+            <section>
+                <h2>Games and miles</h2>
+                <div class="tw" id="stats"></div>
+                <p class="sub">Miles are round trips, straight line from home.</p>
+            </section>
+            <section>
+                <h2>Recent games</h2>
+                <div id="recent"></div>
+            </section>
+        </div>
+
+        <h2>Still to visit</h2>
+        <section id="todo" aria-label="Grounds still to visit"></section>
+
+        <p class="foot">Co-Authored With Claude.</p>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+    <script src="cloud.js"></script>
+    <script>
+        // The four English leagues that make up the 92.
+        const ENG = ["Premier League", "Championship", "League One", "League Two"];
+
+        const $ = id => document.getElementById(id);
+        const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+        const fmt = n => Number(n).toLocaleString("en-GB", { maximumFractionDigits: 0 });
+        const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+        let state = null;
+
+        // Your name is "You" in the lists; other people show their own name.
+        const nameOf = p => (p.id === state.me.id ? (state.me.name || "You") : p.name);
+
+        // One row per team in the four English leagues. A team is ticked when its ground has been visited.
+        function englishRows() {
+            const rows = [];
+            state.T.forEach(([league, list]) => {
+                if (!ENG.includes(league)) return;
+                list.forEach(line => {
+                    const [club, ground, town] = line.split("|");
+                    rows.push({ league, club, ground, town, gid: Cloud.groundOf(club) });
+                });
+            });
+            return rows;
+        }
+
+        const ticked = (p, row) => row.gid != null && p.visited.has(Number(row.gid));
+
+        function renderHero(people, rows) {
+            const total = rows.length;
+            $("hero").innerHTML = people.map(p => {
+                const n = rows.filter(r => ticked(p, r)).length;
+                return `<article class="dash-card">
+                    <p class="dc-name">${esc(nameOf(p))}</p>
+                    <p class="dc-count">${n}<span class="dc-of"> / ${total}</span></p>
+                    <div class="bar"><i style="width:${pct(n, total)}%"></i></div>
+                    <p class="dc-sub">${pct(n, total)}% ticked</p>
+                </article>`;
+            }).join("");
+        }
+
+        function renderLeagues(people, rows) {
+            $("leagues").innerHTML = ENG.map(league => {
+                const lr = rows.filter(r => r.league === league);
+                const cells = people.map(p => {
+                    const n = lr.filter(r => ticked(p, r)).length;
+                    return `<div class="dl-cell">
+                        <span class="dl-who">${esc(nameOf(p))}</span>
+                        <span class="dl-num">${n} / ${lr.length}</span>
+                        <div class="bar"><i style="width:${pct(n, lr.length)}%"></i></div>
+                    </div>`;
+                }).join("");
+                return `<div class="dl-row"><h3 class="dl-league">${esc(league)}</h3><div class="dl-cells">${cells}</div></div>`;
+            }).join("");
+        }
+
+        // Games and miles come from the shared games list, so each person's totals match the games they attended.
+        function statsFor(p) {
+            const games = state.games.filter(g => (g.attendeeIds || []).includes(p.id));
+            let miles = 0;
+            games.forEach(g => {
+                const m = Cloud.travelMiles(p.id, g.club);
+                if (m != null) miles += m;
+            });
+            return { games: games.length, miles, grounds: p.visited.size };
+        }
+
+        function renderStats(people) {
+            $("stats").innerHTML = `<table>
+                <thead><tr><th>Person</th><th class="n">Games</th><th class="n">Grounds</th><th class="n">Miles</th><th class="n">Avg miles per game</th></tr></thead>
+                <tbody>${people.map(p => {
+                const s = statsFor(p);
+                return `<tr><td>${esc(nameOf(p))}</td><td class="n">${s.games}</td><td class="n">${s.grounds}</td><td class="n">${fmt(Math.round(s.miles))}</td><td class="n">${s.games ? fmt(Math.round(s.miles / s.games)) : "–"}</td></tr>`;
+            }).join("")}</tbody>
+            </table>`;
+        }
+
+        function renderRecent(people) {
+            const ids = new Set(people.map(p => p.id));
+            const list = state.games.filter(g => (g.attendeeIds || []).some(id => ids.has(id))).slice(0, 6);
+            $("recent").innerHTML = list.length
+                ? `<ul class="dr">${list.map(g => {
+                    const teams = (g.home || g.away)
+                        ? `${esc(g.home || "?")} v ${esc(g.away || "?")}`
+                        : esc(g.club || "");
+                    const score = g.hg !== "" && g.ag !== "" ? `${esc(g.hg)}–${esc(g.ag)}` : "";
+                    return `<li>
+                        <time>${esc(g.date)}</time>
+                        <span>${teams}</span>
+                        <span class="dr-score">${score}</span>
+                        <span class="dr-who">${esc((g.names || []).join(", "))}</span>
+                    </li>`;
+                }).join("")}</ul>`
+                : `<p class="empty">No games logged yet. Add one on the main page.</p>`;
+        }
+
+        function renderTodo(rows, people) {
+            const me = people.find(p => p.id === state.me.id) || people[0];
+            if (!me) return;
+            const todo = rows
+                .filter(r => !ticked(me, r))
+                .sort((a, b) => a.club.localeCompare(b.club));
+
+            $("todo").innerHTML = todo.length
+                ? `<p class="sub">${esc(nameOf(me))} has ${todo.length} of ${rows.length} still to tick.</p>
+                   <ul class="dl-todo">${todo.map(r => `<li>${esc(r.club)}<span class="dl-g">${esc(r.ground)}, ${esc(r.town)}</span></li>`).join("")}</ul>`
+                : `<p class="empty">All ${rows.length} ticked.</p>`;
+        }
+
+        // Which people are shown. Remembered in this browser; you are always shown if nobody else is.
+        const SHOWN_KEY = "doing-the-92-dashboard-shown";
+        let shown = null;
+
+        function loadShown() {
+            try { shown = new Set(JSON.parse(localStorage.getItem(SHOWN_KEY)) || []); }
+            catch (e) { shown = new Set(); }
+        }
+
+        function saveShown() {
+            try { localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown])); } catch (e) { }
+        }
+
+        function renderFilters() {
+            const onlyOne = shown.size === 1;
+            $("pp").innerHTML = '<span class="ppl">Show</span>' + state.people.map(p => {
+                const on = shown.has(p.id);
+                const locked = on && onlyOne;
+                const title = locked ? "Keep at least one person selected" : "";
+                return `<label title="${title}"><input type="checkbox" data-id="${esc(p.id)}"${on ? " checked" : ""}${locked ? " disabled" : ""}>${esc(nameOf(p))}</label>`;
+            }).join("");
+        }
+
+        function render() {
+            const people = state.people.filter(p => shown.has(p.id));
+            const rows = englishRows();
+            $("scope").textContent = `Showing ${people.length} of ${state.people.length} ${state.people.length === 1 ? "person" : "people"}.`;
+            renderFilters();
+            renderHero(people, rows);
+            renderLeagues(people, rows);
+            renderStats(people);
+            renderRecent(people);
+            renderTodo(rows, people);
+        }
+
+        $("pp").addEventListener("change", e => {
+            const id = e.target.dataset.id;
+            if (!id) return;
+            e.target.checked ? shown.add(id) : shown.delete(id);
+            saveShown();
+            render();
+        });
+
+        Cloud.start(s => {
+            state = s;
+            if (shown === null) loadShown();
+            // Drop anyone who is no longer in your network, and keep yourself shown if the list is empty.
+            const valid = new Set(s.people.map(p => p.id));
+            shown = new Set([...shown].filter(id => valid.has(id)));
+            if (!shown.size) shown.add(state.me.id);
+            render();
+        });
+    </script>
+</body>
+
+</html>
