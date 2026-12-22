@@ -17,11 +17,11 @@
    Ticks are no longer saved. A person's ticks are derived: a team is ticked when they have a
    visit to that team's ground. So one visit ticks every team that plays there.
 
-   Privacy: other people's names and handles come from the public_profiles view. Home
-   coordinates and postcodes are readable only by their owner (profiles table, owner-only RLS).
+   Miles are worked out in the database (public.visible_miles), so home coordinates of other
+   people are never sent to the browser.
 
    state looks like this:
-     me:      { id, name, handle, home_postcode, home_lat, home_lng, favourites }
+     me:      { id, name, handle, favourites }
      people:  [ { id, name, handle, canEdit, visited: Set of ground ids, ticks: [team names], games: [...] } ]
      games:   [ { id, createdBy, date, club, ground, home, away, hg, ag, att, aatt, attendeeIds, names, details } ]
      net:     { incoming, outgoing, following, sharing }   see load() below
@@ -103,6 +103,9 @@
   // ground id -> [lat, lng]. Filled in on every load from the grounds table.
   let groundCoords = {};
 
+  // person id -> Map(ground id -> round-trip miles), filled from the visible_miles function on every load.
+  let milesByPerson = {};
+
   // The team names whose ground is in a set of visited ground ids.
   function ticksFrom(visited) {
     return Object.keys(teamGround).filter((n) => visited.has(teamGround[n]));
@@ -180,10 +183,7 @@
           display_name: d.querySelector("#pdn").value.trim(),
           handle: d.querySelector("#phd").value.trim().toLowerCase(),
         };
-        const { error } = await db
-          .schema("doing_the_92")
-          .from("profiles")
-          .insert(row);
+        const { error } = await db.from("profiles").insert(row);
         busy = false;
         if (error) {
           d.querySelector("#per").textContent =
@@ -206,7 +206,7 @@
     menu.className = "cmenu";
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
-      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cdash" href="dashboard.html">Dashboard</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
+      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cdash" href="dashboard.html">Dashboard</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>'; // Put the home button, theme button and menu on the same row as the page title, so they line up.    // The home page doesn't need a home button, so it's only added elsewhere.
     const onHome = !!document.getElementById("out");
     const tools = document.createElement("div");
     tools.className = "ttl-tools";
@@ -262,7 +262,6 @@
   /* ---------- LOADING ----------
      RLS (row level security in the database) means each query only returns what you are allowed to see. */
   async function load() {
-    // Your own profile, including your home postcode and coordinates (owner-only).
     let { data: mine, error } = await db
       .from("profiles")
       .select("*")
@@ -271,21 +270,17 @@
     if (error) throw error;
     if (!mine) mine = await showProfileForm();
 
-    const { data: conns, error: e2 } = await db
-      .schema("doing_the_92")
-      .from("connections")
-      .select("*");
+    const { data: conns, error: e2 } = await db.from("connections").select("*");
     if (e2) throw e2;
 
-    // Look up the names and handles of everyone mentioned in a connection.
-    // Uses public_profiles, so other people's home locations are never fetched.
+    // Look up the names of everyone mentioned in a connection.
     const ids = new Set([user.id]);
     conns.forEach((c) => {
       ids.add(c.owner_id);
       ids.add(c.viewer_id);
     });
     const { data: profs, error: e3 } = await db
-      .from("public_profiles")
+      .from("profiles")
       .select("*")
       .in("user_id", [...ids]);
     if (e3) throw e3;
@@ -296,6 +291,9 @@
           id: p.user_id,
           name: p.display_name,
           handle: p.handle,
+          home_postcode: p.home_postcode,
+          home_lat: p.home_lat,
+          home_lng: p.home_lng,
         }),
     );
     const who = (id) => P[id] || { id, name: "Unknown", handle: "" };
@@ -394,6 +392,22 @@
     });
     const gameById = new Map(sharedGames.map((g) => [g.id, g]));
 
+    // Miles per person per ground, worked out in the database so home coordinates are never sent to other users.
+    milesByPerson = {};
+    const milesResults = await Promise.all(
+      seeIds.map((id) => db.rpc("visible_miles", { person: id })),
+    );
+    seeIds.forEach((id, i) => {
+      const { data, error } = milesResults[i];
+      if (error) {
+        console.error("visible_miles failed for", id, error);
+        return;
+      }
+      milesByPerson[id] = new Map(
+        (data || []).map((r) => [Number(r.ground_id), Number(r.miles)]),
+      );
+    });
+
     const mk = (id, canEdit) => {
       const visited = V[id] || new Set();
       const gIds = gamesByUser.get(id) || new Set();
@@ -408,35 +422,16 @@
         games: userGames,
       };
     };
-
     // Your favourite teams, leagues and grounds.
     const [ft, fl, fg] = await Promise.all([
-      db
-        .schema("doing_the_92")
-        .from("favourite_teams")
-        .select("team_name")
-        .eq("user_id", user.id),
-      db
-        .schema("doing_the_92")
-        .from("favourite_leagues")
-        .select("league_name")
-        .eq("user_id", user.id),
-      db
-        .schema("doing_the_92")
-        .from("favourite_grounds")
-        .select("ground_id")
-        .eq("user_id", user.id),
+      db.from("favourite_teams").select("team_name").eq("user_id", user.id),
+      db.from("favourite_leagues").select("league_name").eq("user_id", user.id),
+      db.from("favourite_grounds").select("ground_id").eq("user_id", user.id),
     ]);
     for (const r of [ft, fl, fg]) if (r.error) throw r.error;
-
     state = {
       me: {
-        id: user.id,
-        name: mine.display_name,
-        handle: mine.handle,
-        home_postcode: mine.home_postcode,
-        home_lat: mine.home_lat,
-        home_lng: mine.home_lng,
+        ...who(user.id),
         favourites: {
           teams: ft.data.map((r) => r.team_name),
           leagues: fl.data.map((r) => r.league_name),
@@ -592,13 +587,10 @@
   function addGame(game, attendeeIds) {
     return enqueue(async () => {
       const uniqueIds = [...new Set(attendeeIds)];
-      const { error: e1 } = await db
-        .schema("doing_the_92")
-        .from("games")
-        .insert({
-          ...gamePayload(game),
-          created_by: user.id,
-        });
+      const { error: e1 } = await db.from("games").insert({
+        ...gamePayload(game),
+        created_by: user.id,
+      });
       if (e1) {
         if (e1.code === "23505") {
           setStatus("That match is already logged.", true);
@@ -673,11 +665,7 @@
   // deleteGame(gameId): removes the single shared game row (keeps ground visits in `visits`).
   function deleteGame(gameId) {
     return enqueue(async () => {
-      const { error } = await db
-        .schema("doing_the_92")
-        .from("games")
-        .delete()
-        .eq("id", gameId);
+      const { error } = await db.from("games").delete().eq("id", gameId);
       if (error) return false;
       await load();
       apply(state);
@@ -708,10 +696,7 @@
 
         if (values.length) {
           const rows = values.map((v) => ({ user_id: user.id, [col]: v }));
-          const { error: e2 } = await db
-            .schema("doing_the_92")
-            .from(table)
-            .insert(rows);
+          const { error: e2 } = await db.from(table).insert(rows);
           if (e2) return false;
         }
       }
@@ -738,11 +723,10 @@
   }
 
   const net = {
-    // Finds a person by handle. Uses public_profiles, which exposes only user_id, display_name and handle.
     async find(handle) {
       const h = handle.trim().toLowerCase().replace(/^@/, "");
       const { data } = await db
-        .from("public_profiles")
+        .from("profiles")
         .select("*")
         .eq("handle", h)
         .maybeSingle();
@@ -764,17 +748,8 @@
           .eq("id", id),
       ),
     setEdit: (id, canEdit) =>
-      netOp(
-        db
-          .schema("doing_the_92")
-          .from("connections")
-          .update({ can_edit: canEdit })
-          .eq("id", id),
-      ),
-    remove: (id) =>
-      netOp(
-        db.schema("doing_the_92").from("connections").delete().eq("id", id),
-      ),
+      netOp(db.from("connections").update({ can_edit: canEdit }).eq("id", id)),
+    remove: (id) => netOp(db.from("connections").delete().eq("id", id)),
   };
 
   // Change password: a small form laid over the page. Supabase changes it for the signed-in user.
@@ -820,37 +795,15 @@
     });
   }
 
-  /* ---------- MILES ---------- */
-  // Round trip from a person's home to a club's ground, in straight-line miles. Use 1 for one way.
-  const TRIP_FACTOR = 2;
-
-  function milesBetween(lat1, lng1, lat2, lng2) {
-    const R = 3958.8;
-    const rad = (d) => (d * Math.PI) / 180;
-    const dLat = rad(lat2 - lat1);
-    const dLng = rad(lng2 - lng1);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  // Miles travelled by one person to a club's ground, or null if either home or ground is unknown.
-  // Other people's home coordinates are not readable, so their figure is null and is omitted in the UI.
+  /* ---------- MILES ----------
+     Miles come from public.visible_miles, which runs in the database. Each person's coordinates
+     stay there, and the function only returns distances for people the signed-in user may see. */
   function travelMiles(userId, clubName) {
     const gid = teamGround[clubName];
-    const pos = gid && groundCoords[gid];
-    if (!pos) return null;
-
-    let home = null;
-    if (state && state.me.id === userId) {
-      home = state.me;
-    }
-    if (!home || home.home_lat == null || home.home_lng == null) return null;
-
-    return (
-      milesBetween(home.home_lat, home.home_lng, pos[0], pos[1]) * TRIP_FACTOR
-    );
+    const map = milesByPerson[userId];
+    if (!map || !gid) return null;
+    const m = map.get(Number(gid));
+    return m == null ? null : m;
   }
 
   // Saves the signed-in user's profile fields (used by profile.html), then reloads.
