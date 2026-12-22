@@ -17,6 +17,9 @@
    Ticks are no longer saved. A person's ticks are derived: a team is ticked when they have a
    visit to that team's ground. So one visit ticks every team that plays there.
 
+   Privacy: other people's names and handles come from the public_profiles view. Home
+   coordinates and postcodes are readable only by their owner (profiles table, owner-only RLS).
+
    state looks like this:
      me:      { id, name, handle, favourites }
      people:  [ { id, name, handle, canEdit, visited: Set of ground ids, ticks: [team names], games: [...] } ]
@@ -255,6 +258,7 @@
   /* ---------- LOADING ----------
      RLS (row level security in the database) means each query only returns what you are allowed to see. */
   async function load() {
+    // Your own profile, including your home postcode and coordinates (owner-only).
     let { data: mine, error } = await db
       .from("profiles")
       .select("*")
@@ -266,14 +270,15 @@
     const { data: conns, error: e2 } = await db.from("connections").select("*");
     if (e2) throw e2;
 
-    // Look up the names of everyone mentioned in a connection.
+    // Look up the names and handles of everyone mentioned in a connection.
+    // Uses public_profiles, so other people's home locations are never fetched.
     const ids = new Set([user.id]);
     conns.forEach((c) => {
       ids.add(c.owner_id);
       ids.add(c.viewer_id);
     });
     const { data: profs, error: e3 } = await db
-      .from("profiles")
+      .from("public_profiles")
       .select("*")
       .in("user_id", [...ids]);
     if (e3) throw e3;
@@ -284,9 +289,6 @@
           id: p.user_id,
           name: p.display_name,
           handle: p.handle,
-          home_postcode: p.home_postcode,
-          home_lat: p.home_lat,
-          home_lng: p.home_lng,
         }),
     );
     const who = (id) => P[id] || { id, name: "Unknown", handle: "" };
@@ -399,6 +401,7 @@
         games: userGames,
       };
     };
+
     // Your favourite teams, leagues and grounds.
     const [ft, fl, fg] = await Promise.all([
       db.from("favourite_teams").select("team_name").eq("user_id", user.id),
@@ -406,9 +409,15 @@
       db.from("favourite_grounds").select("ground_id").eq("user_id", user.id),
     ]);
     for (const r of [ft, fl, fg]) if (r.error) throw r.error;
+
     state = {
       me: {
-        ...who(user.id),
+        id: user.id,
+        name: mine.display_name,
+        handle: mine.handle,
+        home_postcode: mine.home_postcode,
+        home_lat: mine.home_lat,
+        home_lng: mine.home_lng,
         favourites: {
           teams: ft.data.map((r) => r.team_name),
           leagues: fl.data.map((r) => r.league_name),
@@ -700,10 +709,11 @@
   }
 
   const net = {
+    // Finds a person by handle. Uses public_profiles, which exposes only user_id, display_name and handle.
     async find(handle) {
       const h = handle.trim().toLowerCase().replace(/^@/, "");
       const { data } = await db
-        .from("profiles")
+        .from("public_profiles")
         .select("*")
         .eq("handle", h)
         .maybeSingle();
@@ -788,15 +798,20 @@
   }
 
   // Miles travelled by one person to a club's ground, or null if either home or ground is unknown.
+  // Other people's home coordinates are not readable, so their figure is null and is omitted in the UI.
   function travelMiles(userId, clubName) {
-    const person = state && state.people.find((p) => p.id === userId);
     const gid = teamGround[clubName];
     const pos = gid && groundCoords[gid];
-    if (!person || person.home_lat == null || person.home_lng == null || !pos)
-      return null;
+    if (!pos) return null;
+
+    let home = null;
+    if (state && state.me.id === userId) {
+      home = state.me;
+    }
+    if (!home || home.home_lat == null || home.home_lng == null) return null;
+
     return (
-      milesBetween(person.home_lat, person.home_lng, pos[0], pos[1]) *
-      TRIP_FACTOR
+      milesBetween(home.home_lat, home.home_lng, pos[0], pos[1]) * TRIP_FACTOR
     );
   }
 
@@ -818,7 +833,7 @@
     await refresh();
     return true;
   }
-
+window.__db = db;
   window.Cloud = {
     start,
     visit,
