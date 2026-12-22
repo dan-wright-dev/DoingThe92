@@ -22,6 +22,58 @@
             margin: 0 0 4px;
         }
 
+        .top-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 4px 16px;
+        }
+
+        .updated {
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        /* Legend: one coloured dot per person shown. */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 16px;
+            margin: 10px 0 0;
+            font-size: 14px;
+            color: var(--mute);
+        }
+
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .dot-0 {
+            background: var(--acc);
+        }
+
+        .dot-1 {
+            background: var(--onl);
+        }
+
+        .dot-2 {
+            background: var(--mute);
+        }
+
+        .dot-3 {
+            background: var(--ink);
+        }
+
         /* Hero: one card per person, with the count set large. */
         .dash-hero {
             display: grid;
@@ -40,6 +92,9 @@
             margin: 0;
             color: var(--mute);
             font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
         .dc-count {
@@ -58,6 +113,16 @@
             margin: 8px 0 0;
             color: var(--mute);
             font-size: 14px;
+        }
+
+        /* Progress bars. Complete leagues turn gold. */
+        .bar i.done {
+            background: var(--onl);
+        }
+
+        .tick {
+            color: var(--onl);
+            font-weight: 700;
         }
 
         /* Per-league ledger. */
@@ -93,6 +158,9 @@
         .dl-who {
             color: var(--mute);
             font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .dl-num {
@@ -104,6 +172,32 @@
             margin-top: 6px;
         }
 
+        /* Next target card. */
+        .target {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--acc);
+            border-radius: 6px;
+            padding: 14px 18px;
+        }
+
+        .target-label {
+            color: var(--mute);
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .target-name {
+            margin: 4px 0 2px;
+            font: 700 26px/1.1 "Barlow Condensed", sans-serif;
+        }
+
+        .target-sub {
+            margin: 0;
+            color: var(--mute);
+            font-size: 14px;
+        }
+
         /* Sections stack: Games and miles above Recent games. */
         .dash-two {
             display: block;
@@ -113,26 +207,41 @@
             min-width: 0;
         }
 
-        .tw table th.n,
-        .tw table td.n {
-            text-align: right;
-        }
-
-        /* Equal-width columns in the stats table */
+        /* Stats table */
         #stats table {
             width: 100%;
             table-layout: fixed;
+            border-collapse: collapse;
         }
 
         #stats th,
         #stats td {
             white-space: normal;
             text-align: center;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        #stats th {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--mute);
+            font-weight: 500;
+        }
+
+        #stats td {
+            font-size: 16px;
+            font-variant-numeric: tabular-nums;
         }
 
         #stats th:first-child,
         #stats td:first-child {
             text-align: left;
+        }
+
+        #stats tr:last-child td {
+            border-bottom: 0;
         }
 
         .dr {
@@ -171,9 +280,39 @@
             color: var(--mute);
         }
 
+        .more-link {
+            display: inline-block;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        /* Still to visit, grouped by league. */
+        .todo-group {
+            margin: 14px 0 0;
+        }
+
+        .todo-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            border-bottom: 1px solid var(--line);
+            padding-bottom: 4px;
+        }
+
+        .todo-head h3 {
+            margin: 0;
+            font: 700 20px/1.1 "Barlow Condensed", sans-serif;
+        }
+
+        .todo-head span {
+            color: var(--mute);
+            font-size: 13px;
+        }
+
         .dl-todo {
             list-style: none;
-            margin: 8px 0 0;
+            margin: 6px 0 0;
             padding: 0;
             columns: 2 260px;
             column-gap: 24px;
@@ -192,6 +331,22 @@
             font-size: 13px;
         }
 
+        .show-all {
+            margin-top: 14px;
+            padding: 8px 14px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: var(--card);
+            color: var(--ink);
+            font: 500 14px Barlow, sans-serif;
+            cursor: pointer;
+        }
+
+        .show-all:focus-visible {
+            outline: 2px solid var(--acc);
+            outline-offset: 2px;
+        }
+
         .empty {
             color: var(--mute);
             padding: 12px 0;
@@ -208,7 +363,7 @@
 
             #stats th,
             #stats td {
-                padding: 6px 6px;
+                padding: 6px 4px;
                 font-size: 13px;
             }
         }
@@ -224,11 +379,18 @@
 <body>
     <main>
         <h1>Dashboard</h1>
-        <p class="sub" id="scope">Loading your grounds...</p>
+        <div class="top-meta">
+            <p class="sub" id="scope">Loading your grounds...</p>
+            <span class="updated" id="updated"></span>
+        </div>
         <div class="pp" id="pp" aria-label="People shown"></div>
+        <div class="legend" id="legend" aria-label="Colour key"></div>
 
         <h2>The 92</h2>
         <section class="dash-hero" id="hero" aria-label="Grounds ticked, per person"></section>
+
+        <h2>Next target</h2>
+        <section id="target" aria-label="Nearest unvisited ground"></section>
 
         <h2>By league</h2>
         <section id="leagues" aria-label="Grounds ticked by league"></section>
@@ -242,6 +404,7 @@
             <section>
                 <h2>Recent games</h2>
                 <div id="recent"></div>
+                <p class="more-link"><a href="games.html">View all logged games</a></p>
             </section>
         </div>
 
@@ -255,6 +418,8 @@
     <script>
         // The four English leagues that make up the 92.
         const ENG = ["Premier League", "Championship", "League One", "League Two"];
+        // How many rows "Still to visit" shows before "Show all".
+        const TODO_LIMIT = 10;
 
         const $ = id => document.getElementById(id);
         const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -262,9 +427,24 @@
         const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
         let state = null;
+        let showAllTodo = false;
 
         // Your name is "You" in the lists; other people show their own name.
         const nameOf = p => (p.id === state.me.id ? (state.me.name || "You") : p.name);
+
+        // Colour for each person, in the order they appear: you first, then the rest.
+        const colourIndex = p => state.people.findIndex(x => x.id === p.id);
+        const dot = p => `<span class="dot dot-${Math.min(colourIndex(p), 3)}" aria-hidden="true"></span>`;
+
+        // Straight-line miles between two [lat, lng] points.
+        function milesBetween(lat1, lng1, lat2, lng2) {
+            const R = 3958.8;
+            const rad = d => (d * Math.PI) / 180;
+            const dLat = rad(lat2 - lat1);
+            const dLng = rad(lng2 - lng1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+            return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
 
         // One row per team in the four English leagues. A team is ticked when its ground has been visited.
         function englishRows() {
@@ -281,17 +461,55 @@
 
         const ticked = (p, row) => row.gid != null && p.visited.has(Number(row.gid));
 
+        // Bar for a count out of a total. Complete counts turn gold and get a tick.
+        const barHtml = (n, total) => {
+            const complete = total > 0 && n === total;
+            return `<div class="bar"><i class="${complete ? "done" : ""}" style="width:${pct(n, total)}%"></i></div>`;
+        };
+
+        function renderLegend(people) {
+            $("legend").innerHTML = people.map(p => `<span>${dot(p)}${esc(nameOf(p))}</span>`).join("");
+        }
+
         function renderHero(people, rows) {
             const total = rows.length;
             $("hero").innerHTML = people.map(p => {
                 const n = rows.filter(r => ticked(p, r)).length;
+                const complete = n === total && total > 0;
                 return `<article class="dash-card">
-                    <p class="dc-name">${esc(nameOf(p))}</p>
+                    <p class="dc-name">${dot(p)}${esc(nameOf(p))}${complete ? ' <span class="tick">✓ Complete</span>' : ""}</p>
                     <p class="dc-count">${n}<span class="dc-of"> / ${total}</span></p>
-                    <div class="bar"><i style="width:${pct(n, total)}%"></i></div>
+                    ${barHtml(n, total)}
                     <p class="dc-sub">${pct(n, total)}% ticked</p>
                 </article>`;
             }).join("");
+        }
+
+        // The nearest unvisited ground to the first person shown who has a home postcode.
+        function renderTarget(people, rows) {
+            const focus = people.find(p => p.id === state.me.id) || people[0];
+            const home = state.me;
+            if (!focus || home.home_lat == null || home.home_lng == null) {
+                $("target").innerHTML = `<p class="empty">Add a home postcode on your Profile page to see your next target.</p>`;
+                return;
+            }
+
+            let best = null;
+            rows.forEach(r => {
+                if (r.gid == null || ticked(focus, r)) return;
+                const pos = Cloud.coords(r.gid);
+                if (!pos) return;
+                const miles = milesBetween(home.home_lat, home.home_lng, pos[0], pos[1]);
+                if (!best || miles < best.miles) best = { ...r, miles };
+            });
+
+            $("target").innerHTML = best
+                ? `<div class="target">
+                    <p class="target-label">${esc(nameOf(focus))}'s nearest unticked ground</p>
+                    <p class="target-name">${esc(best.ground)}</p>
+                    <p class="target-sub">${esc(best.club)}, ${esc(best.town)} · ${best.miles.toFixed(1)} mi from home (straight line)</p>
+                   </div>`
+                : `<p class="empty">Nothing left to visit in the four English leagues.</p>`;
         }
 
         function renderLeagues(people, rows) {
@@ -299,10 +517,11 @@
                 const lr = rows.filter(r => r.league === league);
                 const cells = people.map(p => {
                     const n = lr.filter(r => ticked(p, r)).length;
+                    const complete = lr.length > 0 && n === lr.length;
                     return `<div class="dl-cell">
-                        <span class="dl-who">${esc(nameOf(p))}</span>
+                        <span class="dl-who">${dot(p)}${esc(nameOf(p))}${complete ? ' <span class="tick">✓</span>' : ""}</span>
                         <span class="dl-num">${n} / ${lr.length}</span>
-                        <div class="bar"><i style="width:${pct(n, lr.length)}%"></i></div>
+                        ${barHtml(n, lr.length)}
                     </div>`;
                 }).join("");
                 return `<div class="dl-row"><h3 class="dl-league">${esc(league)}</h3><div class="dl-cells">${cells}</div></div>`;
@@ -322,10 +541,11 @@
 
         function renderStats(people) {
             $("stats").innerHTML = `<table>
-                <thead><tr><th>Person</th><th>Games</th><th>Grounds</th><th>Miles</th><th>Avg miles per game</th></tr></thead>
+                <thead><tr><th>Person</th><th>Games</th><th>Grounds</th><th>Miles</th><th>Avg per game</th></tr></thead>
                 <tbody>${people.map(p => {
                 const s = statsFor(p);
-                return `<tr><td>${esc(nameOf(p))}</td><td>${s.games}</td><td>${s.grounds}</td><td>${fmt(Math.round(s.miles))}</td><td>${s.games ? fmt(Math.round(s.miles / s.games)) : "–"}</td></tr>`;
+                const avg = s.games ? `${fmt(Math.round(s.miles / s.games))} mi` : "–";
+                return `<tr><td>${dot(p)} ${esc(nameOf(p))}</td><td>${s.games}</td><td>${s.grounds}</td><td>${fmt(Math.round(s.miles))} mi</td><td>${avg}</td></tr>`;
             }).join("")}</tbody>
             </table>`;
         }
@@ -349,17 +569,37 @@
                 : `<p class="empty">No games logged yet. Add one on the main page.</p>`;
         }
 
+        // Still to visit for the first person shown, grouped by league, with a Show all toggle.
         function renderTodo(rows, people) {
             const me = people.find(p => p.id === state.me.id) || people[0];
             if (!me) return;
-            const todo = rows
-                .filter(r => !ticked(me, r))
-                .sort((a, b) => a.club.localeCompare(b.club));
+            const todo = rows.filter(r => !ticked(me, r));
 
-            $("todo").innerHTML = todo.length
-                ? `<p class="sub">${esc(nameOf(me))} has ${todo.length} of ${rows.length} still to tick.</p>
-                   <ul class="dl-todo">${todo.map(r => `<li>${esc(r.club)}<span class="dl-g">${esc(r.ground)}, ${esc(r.town)}</span></li>`).join("")}</ul>`
-                : `<p class="empty">All ${rows.length} ticked.</p>`;
+            if (!todo.length) {
+                $("todo").innerHTML = `<p class="empty">All ${rows.length} ticked.</p>`;
+                return;
+            }
+
+            let shownCount = 0;
+            const groups = ENG.map(league => {
+                const items = todo.filter(r => r.league === league).sort((a, b) => a.club.localeCompare(b.club));
+                if (!items.length) return "";
+                const room = showAllTodo ? items.length : Math.max(0, TODO_LIMIT - shownCount);
+                const visible = items.slice(0, room);
+                shownCount += visible.length;
+                if (!visible.length) return "";
+                return `<div class="todo-group">
+                    <div class="todo-head"><h3>${esc(league)}</h3><span>${items.length} left</span></div>
+                    <ul class="dl-todo">${visible.map(r => `<li>${esc(r.club)}<span class="dl-g">${esc(r.ground)}, ${esc(r.town)}</span></li>`).join("")}</ul>
+                </div>`;
+            }).join("");
+
+            const hiddenCount = todo.length - shownCount;
+            const toggle = todo.length > TODO_LIMIT
+                ? `<button type="button" class="show-all" id="todo-toggle">${showAllTodo ? "Show fewer" : `Show all (${hiddenCount} more)`}</button>`
+                : "";
+
+            $("todo").innerHTML = `<p class="sub">${esc(nameOf(me))} has ${todo.length} of ${rows.length} still to tick.</p>${groups}${toggle}`;
         }
 
         // Which people are shown. Remembered in this browser; you are always shown if nobody else is.
@@ -389,8 +629,11 @@
             const people = state.people.filter(p => shown.has(p.id));
             const rows = englishRows();
             $("scope").textContent = `Showing ${people.length} of ${state.people.length} ${state.people.length === 1 ? "person" : "people"}.`;
+            $("updated").textContent = `Updated ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
             renderFilters();
+            renderLegend(people);
             renderHero(people, rows);
+            renderTarget(people, rows);
             renderLeagues(people, rows);
             renderStats(people);
             renderRecent(people);
@@ -402,6 +645,12 @@
             if (!id) return;
             e.target.checked ? shown.add(id) : shown.delete(id);
             saveShown();
+            render();
+        });
+
+        $("todo").addEventListener("click", e => {
+            if (e.target.id !== "todo-toggle") return;
+            showAllTodo = !showAllTodo;
             render();
         });
 
