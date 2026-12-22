@@ -44,13 +44,18 @@
   const EXTRA_MAX = 1000;
 
   const escAttr = (s) =>
-    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/"/g, "&quot;");
 
   // Keeps only known keys, trimmed and capped, and drops empty ones.
   function cleanDetails(d) {
     const out = {};
     EXTRA_FIELDS.forEach(([key]) => {
-      const v = String((d && d[key]) || "").trim().slice(0, EXTRA_MAX);
+      const v = String((d && d[key]) || "")
+        .trim()
+        .slice(0, EXTRA_MAX);
       if (v) out[key] = v;
     });
     return out;
@@ -564,7 +569,12 @@
         ...gamePayload(game),
         created_by: user.id,
       });
-      if (e1) return false;
+      if (e1) {
+        if (e1.code === "23505") {
+          setStatus("That match is already logged.", true);
+        }
+        return false;
+      }
 
       if (uniqueIds.length) {
         const { error: e2 } = await db
