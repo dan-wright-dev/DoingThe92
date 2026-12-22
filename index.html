@@ -38,6 +38,8 @@
                 <label>Away goals<input id="gag" type="number" min="0" max="99" inputmode="numeric"></label>
                 <label>Attendance<input id="gat" type="number" min="0" inputmode="numeric"></label>
                 <label>Away attendance<input id="gaa" type="number" min="0" inputmode="numeric"></label>
+                <!-- Optional match details. The JavaScript fills this in from Cloud.EXTRA_FIELDS. -->
+                <div id="gx" class="extras wide"></div>
                 <!-- Filled in by the JavaScript: you, plus anyone in your network who lets you edit. -->
                 <div class="who2" id="who2"></div>
                 <button type="submit">Add game</button>
@@ -367,19 +369,12 @@
         });
 
         /* ---------- 5. THE GAMES LOG ---------- */
-        const gf = document.getElementById("gf"), gg = document.getElementById("gg"), gd = document.getElementById("gd"), gh = document.getElementById("gh"), ga = document.getElementById("ga"), ghg = document.getElementById("ghg"), gag = document.getElementById("gag"), gat = document.getElementById("gat"), gaa = document.getElementById("gaa"), gerr = document.getElementById("gerr"), gok = document.getElementById("gok"), who2 = document.getElementById("who2");
-        // Enter moves to the next field instead of saving the game.
-        // Only the "Add game" button submits the form.
-        gf.addEventListener("keydown", e => {
-            if (e.key !== "Enter" || e.target.type === "submit") return;
-            e.preventDefault();
-            const fields = [...gf.querySelectorAll("input:not([type=checkbox]), select, button[type=submit]")];
-            const next = fields[fields.indexOf(e.target) + 1];
-            if (next) next.focus();
-        }); const club = () => CL[gg.value.trim().toLowerCase()] || "";
+        const gf = document.getElementById("gf"), gg = document.getElementById("gg"), gd = document.getElementById("gd"), gh = document.getElementById("gh"), ga = document.getElementById("ga"), ghg = document.getElementById("ghg"), gag = document.getElementById("gag"), gat = document.getElementById("gat"), gaa = document.getElementById("gaa"), gerr = document.getElementById("gerr"), gok = document.getElementById("gok"), who2 = document.getElementById("who2"), gx = document.getElementById("gx");
+        const club = () => CL[gg.value.trim().toLowerCase()] || "";
 
         gd.value = new Date().toISOString().slice(0, 10);   // default the date to today
         gg.addEventListener("input", () => { const c = club(); if (c) gh.value = c });
+        Cloud.buildExtraFields(gx);   // optional match details (memorable moments, lineups, etc.)
 
         // The "Who went" tick boxes: you, plus anyone who lets you edit. Keeps your choices when the data reloads.
         function buildWho() {
@@ -414,13 +409,15 @@
                 hg: ghg.value,
                 ag: gag.value,
                 att: gat.value,
-                aatt: gaa.value
+                aatt: gaa.value,
+                details: Cloud.extrasFromForm(gx)
             };
 
             const saved = await Cloud.addGame(game, ids);
             if (saved) {
                 gg.value = ""; gh.value = ""; ga.value = ghg.value = gag.value = gat.value = gaa.value = "";
                 gok.textContent = "Game added."; who2.innerHTML = ""; buildWho();
+                Cloud.buildExtraFields(gx);
             } else {
                 gerr.textContent = "Game could not be saved. Check the status message, then try again.";
             }

@@ -55,6 +55,7 @@
                 <label>Away goals<input id="ed_ag" type="number" min="0" max="99" inputmode="numeric"></label>
                 <label>Attendance<input id="ed_at" type="number" min="0" inputmode="numeric"></label>
                 <label>Away attendance<input id="ed_aa" type="number" min="0" inputmode="numeric"></label>
+                <div id="eextra" class="extras wide"></div>
                 <div class="who2" id="ewho"></div>
                 <div class="wide">
                     <button type="submit">Save changes</button>
@@ -192,7 +193,8 @@
                         g.home,
                         g.away,
                         g.match,
-                        ...(g.who || [])
+                        ...(g.who || []),
+                        ...Object.values(g.details || {})
                     ].join(" ").toLowerCase();
                     if (!haystack.includes(q)) return false;
                 }
@@ -290,10 +292,18 @@
                 const actions = editable
                     ? `<div class="gh-actions"><button type="button" data-edit="${esc(g.id)}">Edit</button><button type="button" data-del="${esc(g.id)}">Remove</button></div>`
                     : "";
+                const d = g.details || {};
+                const extraHtml = Cloud.EXTRA_FIELDS
+                    .filter(([k]) => d[k])
+                    .map(([k, label]) => `<dt>${esc(label)}</dt><dd>${esc(d[k])}</dd>`)
+                    .join("");
+                const extras = extraHtml
+                    ? `<details class="gh-extras"><summary>Match details</summary><dl>${extraHtml}</dl></details>`
+                    : "";
                 return `<tr>
                             <td class="gh-date">${esc(g.date)}</td>
                             <td>${esc(g.ground || g.club || "")}</td>
-                            <td class="gh-match-main">${esc(matchText)}</td>
+                            <td class="gh-match-main">${esc(matchText)}${extras}</td>
                             <td class="n">${esc(fmtScore(g))}</td>
                             <td class="n">${esc(fmtAtt(g))}</td>
                             <td><div class="gh-who-list">${whoTags}</div></td>
@@ -383,6 +393,7 @@
         const ed_aa = document.getElementById("ed_aa");
         const ewho = document.getElementById("ewho");
         const eerr = document.getElementById("eerr");
+        const eextra = document.getElementById("eextra");
         const pageErr = document.getElementById("err");
 
         function openEdit(game) {
@@ -398,6 +409,7 @@
             ed_ag.value = game.ag ?? "";
             ed_at.value = game.att ?? "";
             ed_aa.value = game.aatt ?? "";
+            Cloud.buildExtraFields(eextra, game.details);
 
             const selectedIds = new Set(game.attendeeIds || []);
             ewho.innerHTML = "<span>Who went</span>" + people.filter(p => p.canEdit).map(p =>
@@ -474,7 +486,8 @@
                 hg: ed_hg.value,
                 ag: ed_ag.value,
                 att: ed_at.value,
-                aatt: ed_aa.value
+                aatt: ed_aa.value,
+                details: Cloud.extrasFromForm(eextra)
             };
 
             const ok = await Cloud.updateGame(updatedGame, ids);

@@ -217,6 +217,7 @@
 .cpanel #cout {
   color: #d64545;
 }
+
 .ttl-tools {
   display: flex;
   align-items: center;
@@ -485,6 +486,69 @@ dialog#ed::backdrop {
   line-height: 1.35;
 }
 
+/* ---------- Extra match details (log form, edit dialog, games list) ---------- */
+.extras {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  grid-column: 1 / -1;
+}
+
+.extras .wide {
+  grid-column: 1 / -1;
+}
+
+.extras label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--mute, #9aa4b2);
+}
+
+.extras textarea,
+.extras input {
+  padding: 9px 12px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 6px;
+  background: var(--bg, #12151c);
+  color: var(--ink, #f3f4f6);
+  font: inherit;
+}
+
+.extras textarea {
+  resize: vertical;
+}
+
+.gh-extras {
+  margin-top: 0.35rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.gh-extras summary {
+  cursor: pointer;
+  color: var(--mute, #9aa4b2);
+  font-size: 0.82rem;
+}
+
+.gh-extras dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 28rem);
+  gap: 0.3rem 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.gh-extras dt {
+  color: var(--mute, #9aa4b2);
+}
+
+.gh-extras dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 /* ---------- Focus & Responsive ---------- */
 :is(
   .lock button,
@@ -510,6 +574,7 @@ dialog#ed::backdrop {
     width: 100%;
   }
 }
+
 /* ---------- Home button ---------- */
 .home-btn {
   display: inline-flex;

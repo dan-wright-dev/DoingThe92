@@ -10,14 +10,17 @@
      Cloud.updateGame(game, ids)     updates a shared game and syncs attendees + ground visits
      Cloud.deleteGame(gameId)        deletes a shared game (keeps ground visits in `visits`)
      Cloud.net                       find / request / accept / setEdit / remove (used by network.html)
+     Cloud.EXTRA_FIELDS              list of extra match-detail fields [key, label, isLong]
+     Cloud.buildExtraFields(el, v)   fills a container with the extra-detail inputs
+     Cloud.extrasFromForm(el)        reads the extra-detail inputs back into an object
 
    Ticks are no longer saved. A person's ticks are derived: a team is ticked when they have a
    visit to that team's ground. So one visit ticks every team that plays there.
 
    state looks like this:
-     me:      { id, name, handle }
+     me:      { id, name, handle, favourites }
      people:  [ { id, name, handle, canEdit, visited: Set of ground ids, ticks: [team names], games: [...] } ]
-     games:   [ { id, createdBy, date, club, ground, home, away, hg, ag, att, aatt, attendeeIds, names } ]
+     games:   [ { id, createdBy, date, club, ground, home, away, hg, ag, att, aatt, attendeeIds, names, details } ]
      net:     { incoming, outgoing, following, sharing }   see load() below
      T:       [ [leagueName, ["Club|Ground|Town|Country", ...]], ... ] */
 (function () {
@@ -25,6 +28,54 @@
   const URL = "https://uzwjdgdekinhuikzvswa.supabase.co";
   const KEY = "sb_publishable_MJHOKp4lkIW16uVVg8vukQ_p2u_4Gu0";
   const db = supabase.createClient(URL, KEY);
+
+  // Extra match details, stored in games.details (jsonb).
+  // [key, label, isLong]. Add a field here and it appears on both pages.
+  const EXTRA_FIELDS = [
+    ["memorable", "Memorable moments", true],
+    ["lineupHome", "Home lineup", true],
+    ["lineupAway", "Away lineup", true],
+    ["scorers", "Scorers", true],
+    ["mom", "Man of the match", false],
+    ["weather", "Weather", false],
+    ["parking", "Parking and getting there", true],
+    ["notes", "Anything else", true],
+  ];
+  const EXTRA_MAX = 1000;
+
+  const escAttr = (s) =>
+    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+  // Keeps only known keys, trimmed and capped, and drops empty ones.
+  function cleanDetails(d) {
+    const out = {};
+    EXTRA_FIELDS.forEach(([key]) => {
+      const v = String((d && d[key]) || "").trim().slice(0, EXTRA_MAX);
+      if (v) out[key] = v;
+    });
+    return out;
+  }
+
+  // Fills a container with the extra-detail inputs, using existing values if given.
+  function buildExtraFields(container, values) {
+    const v = values || {};
+    container.innerHTML = EXTRA_FIELDS.map(([key, label, long]) => {
+      const val = v[key] || "";
+      const input = long
+        ? `<textarea data-extra="${key}" rows="2" maxlength="${EXTRA_MAX}">${escAttr(val)}</textarea>`
+        : `<input data-extra="${key}" type="text" maxlength="200" value="${escAttr(val)}">`;
+      return `<label class="${long ? "wide" : ""}">${label}${input}</label>`;
+    }).join("");
+  }
+
+  // Reads the inputs back into a details object.
+  function extrasFromForm(container) {
+    const d = {};
+    container.querySelectorAll("[data-extra]").forEach((el) => {
+      d[el.dataset.extra] = el.value;
+    });
+    return cleanDetails(d);
+  }
 
   // user = who is logged in; apply = the page's function that takes loaded data;
   // loaded = true once data has been read (saving is blocked until then);
@@ -143,7 +194,7 @@
     menu.className = "cmenu";
     menu.innerHTML =
       '<button type="button" id="cham" class="cham" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="cpanel"><span></span><span></span><span></span></button>' +
-      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>'; // Put the home button, theme button and menu on the same row as the page title, so they line up.
+      '<div id="cpanel" class="cpanel" hidden><a id="cprof" href="profile.html">Profile</a><a id="cnet" href="network.html">Network</a><button type="button" id="cpw">Change password</button><button type="button" id="cout">Sign out</button></div>';
     // The home page doesn't need a home button, so it's only added elsewhere.
     const onHome = !!document.getElementById("out");
     const tools = document.createElement("div");
@@ -325,6 +376,7 @@
         aatt: g.away_attendance == null ? "" : String(g.away_attendance),
         attendeeIds,
         names: attendeeIds.map(personLabel),
+        details: g.details || {},
       };
     });
     const gameById = new Map(sharedGames.map((g) => [g.id, g]));
@@ -483,6 +535,7 @@
       away_goals: toNullableInt(game.ag),
       attendance: toNullableInt(game.att),
       away_attendance: toNullableInt(game.aatt),
+      details: cleanDetails(game.details),
     };
   }
 
@@ -587,6 +640,7 @@
       return true;
     }, "Game removed");
   }
+
   /* ---------- FAVOURITES ----------
      Replaces the signed-in user's favourite teams, leagues and grounds.
      favs = { teams: [names], leagues: [names], grounds: [ground ids] } */
@@ -618,6 +672,7 @@
       return true;
     }, "Favourites saved");
   }
+
   /* ---------- NETWORK ---------- */
   // Runs a connections change, then reloads so every page shows the new situation.
   async function netOp(request) {
@@ -707,6 +762,7 @@
       if (!document.hidden && loaded) refresh();
     });
   }
+
   /* ---------- MILES ---------- */
   // Round trip from a person's home to a club's ground, in straight-line miles. Use 1 for one way.
   const TRIP_FACTOR = 2;
@@ -753,6 +809,7 @@
     await refresh();
     return true;
   }
+
   window.Cloud = {
     start,
     visit,
@@ -765,5 +822,8 @@
     catalog: () => (state && state.T) || [],
     saveProfile,
     travelMiles,
+    EXTRA_FIELDS,
+    buildExtraFields,
+    extrasFromForm,
   };
 })();
