@@ -30,8 +30,9 @@
   // Project URL and PUBLISHABLE key. Safe in a page because Row Level Security protects the data.
   const URL = "https://uzwjdgdekinhuikzvswa.supabase.co";
   const KEY = "sb_publishable_MJHOKp4lkIW16uVVg8vukQ_p2u_4Gu0";
-  const db = supabase.createClient(URL, KEY);
-
+  const db = supabase.createClient(URL, KEY, {
+    db: { schema: "doing_the_92" },
+  });
   // Extra match details, stored in games.details (jsonb).
   // [key, label, isLong]. Add a field here and it appears on both pages.
   const EXTRA_FIELDS = [
@@ -179,7 +180,10 @@
           display_name: d.querySelector("#pdn").value.trim(),
           handle: d.querySelector("#phd").value.trim().toLowerCase(),
         };
-        const { error } = await db.from("profiles").insert(row);
+        const { error } = await db
+          .schema("doing_the_92")
+          .from("profiles")
+          .insert(row);
         busy = false;
         if (error) {
           d.querySelector("#per").textContent =
@@ -267,7 +271,10 @@
     if (error) throw error;
     if (!mine) mine = await showProfileForm();
 
-    const { data: conns, error: e2 } = await db.from("connections").select("*");
+    const { data: conns, error: e2 } = await db
+      .schema("doing_the_92")
+      .from("connections")
+      .select("*");
     if (e2) throw e2;
 
     // Look up the names and handles of everyone mentioned in a connection.
@@ -404,9 +411,21 @@
 
     // Your favourite teams, leagues and grounds.
     const [ft, fl, fg] = await Promise.all([
-      db.from("favourite_teams").select("team_name").eq("user_id", user.id),
-      db.from("favourite_leagues").select("league_name").eq("user_id", user.id),
-      db.from("favourite_grounds").select("ground_id").eq("user_id", user.id),
+      db
+        .schema("doing_the_92")
+        .from("favourite_teams")
+        .select("team_name")
+        .eq("user_id", user.id),
+      db
+        .schema("doing_the_92")
+        .from("favourite_leagues")
+        .select("league_name")
+        .eq("user_id", user.id),
+      db
+        .schema("doing_the_92")
+        .from("favourite_grounds")
+        .select("ground_id")
+        .eq("user_id", user.id),
     ]);
     for (const r of [ft, fl, fg]) if (r.error) throw r.error;
 
@@ -573,10 +592,13 @@
   function addGame(game, attendeeIds) {
     return enqueue(async () => {
       const uniqueIds = [...new Set(attendeeIds)];
-      const { error: e1 } = await db.from("games").insert({
-        ...gamePayload(game),
-        created_by: user.id,
-      });
+      const { error: e1 } = await db
+        .schema("doing_the_92")
+        .from("games")
+        .insert({
+          ...gamePayload(game),
+          created_by: user.id,
+        });
       if (e1) {
         if (e1.code === "23505") {
           setStatus("That match is already logged.", true);
@@ -651,7 +673,11 @@
   // deleteGame(gameId): removes the single shared game row (keeps ground visits in `visits`).
   function deleteGame(gameId) {
     return enqueue(async () => {
-      const { error } = await db.from("games").delete().eq("id", gameId);
+      const { error } = await db
+        .schema("doing_the_92")
+        .from("games")
+        .delete()
+        .eq("id", gameId);
       if (error) return false;
       await load();
       apply(state);
@@ -682,7 +708,10 @@
 
         if (values.length) {
           const rows = values.map((v) => ({ user_id: user.id, [col]: v }));
-          const { error: e2 } = await db.from(table).insert(rows);
+          const { error: e2 } = await db
+            .schema("doing_the_92")
+            .from(table)
+            .insert(rows);
           if (e2) return false;
         }
       }
@@ -735,8 +764,17 @@
           .eq("id", id),
       ),
     setEdit: (id, canEdit) =>
-      netOp(db.from("connections").update({ can_edit: canEdit }).eq("id", id)),
-    remove: (id) => netOp(db.from("connections").delete().eq("id", id)),
+      netOp(
+        db
+          .schema("doing_the_92")
+          .from("connections")
+          .update({ can_edit: canEdit })
+          .eq("id", id),
+      ),
+    remove: (id) =>
+      netOp(
+        db.schema("doing_the_92").from("connections").delete().eq("id", id),
+      ),
   };
 
   // Change password: a small form laid over the page. Supabase changes it for the signed-in user.
